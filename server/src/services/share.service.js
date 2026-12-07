@@ -7,8 +7,9 @@ import {
   ForbiddenError,
   NotFoundError,
 } from "../utils/errors.js";
+import { recordAuditEvent, runWithAuditTransaction } from "./audit.service.js";
 
-const ALLOWED_SHARE_PERMISSIONS = new Set(["view", "download"]);
+export const ALLOWED_SHARE_PERMISSIONS = new Set(["view", "download"]);
 
 export function sanitizeShare(share, recipientDoc = null) {
   const populatedRecipient =
@@ -50,7 +51,7 @@ function assertOwner({ owner, document }) {
   }
 }
 
-async function resolveRecipient(payload) {
+export async function resolveRecipient(payload) {
   if (!payload || typeof payload !== "object") {
     throw new BadRequestError("Request body is required", "VALIDATION_ERROR");
   }
@@ -125,13 +126,34 @@ export async function createShare({ owner, document, payload }) {
   }
 
   // Always derive ownerId from the verified document record, never from client input.
-  const share = await Share.create({
-    documentId: document._id,
-    ownerId: document.ownerId,
-    recipientId: recipient._id,
-    permission,
-    status: "active",
-    revokedAt: null,
+  const share = await runWithAuditTransaction(async (session) => {
+    const sharePayload = {
+      documentId: document._id,
+      ownerId: document.ownerId,
+      recipientId: recipient._id,
+      permission,
+      status: "active",
+      revokedAt: null,
+    };
+    const created = session
+      ? await Share.create([sharePayload], { session })
+      : await Share.create(sharePayload);
+    const createdShare = Array.isArray(created) ? created[0] : created;
+
+    await recordAuditEvent(
+      {
+        actorId: owner._id,
+        actorType: owner.accountRole || "user",
+        action: "DOCUMENT_SHARE",
+        documentId: document._id,
+        targetUserId: recipient._id,
+        outcome: "success",
+        metadata: { permission, shareId: createdShare._id.toString() },
+      },
+      { session }
+    );
+
+    return createdShare;
   });
 
   return sanitizeShare(share, recipient);
@@ -184,8 +206,28 @@ export async function updateSharePermission({
     );
   }
 
-  share.permission = permission;
-  await share.save();
+  const oldPermission = share.permission;
+  await runWithAuditTransaction(async (session) => {
+    share.permission = permission;
+    await share.save(session ? { session } : undefined);
+
+    await recordAuditEvent(
+      {
+        actorId: owner._id,
+        actorType: owner.accountRole || "user",
+        action: "SHARE_PERMISSION_CHANGE",
+        documentId: document._id,
+        targetUserId: share.recipientId,
+        outcome: "success",
+        metadata: {
+          oldPermission,
+          newPermission: permission,
+          shareId: share._id.toString(),
+        },
+      },
+      { session }
+    );
+  });
 
   return sanitizeShare(share);
 }
@@ -206,9 +248,24 @@ export async function revokeShare({ owner, document, shareId }) {
     throw new ConflictError("Share access is already revoked", "ALREADY_REVOKED");
   }
 
-  share.status = "revoked";
-  share.revokedAt = new Date();
-  await share.save();
+  await runWithAuditTransaction(async (session) => {
+    share.status = "revoked";
+    share.revokedAt = new Date();
+    await share.save(session ? { session } : undefined);
+
+    await recordAuditEvent(
+      {
+        actorId: owner._id,
+        actorType: owner.accountRole || "user",
+        action: "SHARE_REVOKE",
+        documentId: document._id,
+        targetUserId: share.recipientId,
+        outcome: "success",
+        metadata: { shareId: share._id.toString() },
+      },
+      { session }
+    );
+  });
 
   return sanitizeShare(share);
 }

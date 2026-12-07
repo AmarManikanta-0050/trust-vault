@@ -3,6 +3,7 @@ import { Document } from "../models/Document.js";
 import { Share } from "../models/Share.js";
 import { NotFoundError, UnauthorizedError } from "../utils/errors.js";
 import { validateUploadedFile } from "../utils/fileValidation.js";
+import { recordAuditEvent, runWithAuditTransaction } from "./audit.service.js";
 import { createStorageService } from "./storage.service.js";
 
 export const PREVIEWABLE_EXTENSIONS = new Set([
@@ -56,16 +57,41 @@ export function createDocumentService(options = {}) {
       });
 
       try {
-        const doc = await Document.create({
-          ownerId: user._id,
-          originalName: validated.originalName,
-          storageKey,
-          extension: validated.extension,
-          mimeType: validated.mimeType,
-          fileSize: validated.fileSize,
-          checksum,
-          status: "active",
-          uploadedAt: new Date(),
+        const doc = await runWithAuditTransaction(async (session) => {
+          const docPayload = {
+            ownerId: user._id,
+            originalName: validated.originalName,
+            storageKey,
+            extension: validated.extension,
+            mimeType: validated.mimeType,
+            fileSize: validated.fileSize,
+            checksum,
+            status: "active",
+            uploadedAt: new Date(),
+          };
+          const created = session
+            ? await Document.create([docPayload], { session })
+            : await Document.create(docPayload);
+          const createdDoc = Array.isArray(created) ? created[0] : created;
+
+          await recordAuditEvent(
+            {
+              actorId: user._id,
+              actorType: user.accountRole || "user",
+              action: "DOCUMENT_UPLOAD",
+              documentId: createdDoc._id,
+              outcome: "success",
+              metadata: {
+                originalName: validated.originalName,
+                extension: validated.extension,
+                fileSize: validated.fileSize,
+                checksum,
+              },
+            },
+            { session }
+          );
+
+          return createdDoc;
         });
 
         return sanitizeDocument(doc);
@@ -167,14 +193,27 @@ export function createDocumentService(options = {}) {
       };
     },
 
-    async softDeleteDocument({ document }) {
+    async softDeleteDocument({ user, document }) {
       if (!document || document.status !== "active") {
         throw new NotFoundError("Document is unavailable", "DOCUMENT_UNAVAILABLE");
       }
 
-      document.status = "deleted";
-      document.deletedAt = new Date();
-      await document.save();
+      await runWithAuditTransaction(async (session) => {
+        document.status = "deleted";
+        document.deletedAt = new Date();
+        await document.save(session ? { session } : undefined);
+
+        await recordAuditEvent(
+          {
+            actorId: user?._id || document.ownerId,
+            actorType: user?.accountRole || "user",
+            action: "DOCUMENT_DELETE",
+            documentId: document._id,
+            outcome: "success",
+          },
+          { session }
+        );
+      });
 
       return sanitizeDocument(document);
     },

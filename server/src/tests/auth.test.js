@@ -6,6 +6,8 @@ import { validateStartupConfig } from "../config/environment.js";
 import { validateStorageConfig } from "../config/storage.js";
 import { errorHandler } from "../middleware/errorHandler.js";
 import { createLoginRateLimiter } from "../middleware/rateLimit.js";
+import { AuditEvent } from "../models/AuditEvent.js";
+import { AuditHead } from "../models/AuditHead.js";
 import { Session } from "../models/Session.js";
 import { User } from "../models/User.js";
 import { ACCESS_COOKIE_NAME, signAccessToken } from "../utils/token.js";
@@ -13,6 +15,8 @@ import { ACCESS_COOKIE_NAME, signAccessToken } from "../utils/token.js";
 function setupInMemoryStore() {
   const users = [];
   const sessions = [];
+  const auditEvents = [];
+  let auditHead = null;
 
   const matchUserOr = (query, user) => {
     if (!query) return true;
@@ -21,6 +25,43 @@ function setupInMemoryStore() {
     }
     return Object.entries(query).every(([key, value]) => user[key] === value);
   };
+
+  vi.spyOn(AuditHead, "findById").mockImplementation(async (id) => {
+    return auditHead && auditHead._id === id ? auditHead : null;
+  });
+
+  vi.spyOn(AuditHead, "create").mockImplementation(async (data) => {
+    const payload = Array.isArray(data) ? data[0] : data;
+    auditHead = new AuditHead(payload);
+    return auditHead;
+  });
+
+  vi.spyOn(AuditHead, "findOneAndUpdate").mockImplementation(
+    async (filter, update) => {
+      if (!auditHead || auditHead._id !== filter._id) return null;
+      if (
+        filter.latestSequence !== undefined &&
+        auditHead.latestSequence !== filter.latestSequence
+      ) {
+        return null;
+      }
+      Object.assign(auditHead, update.$set || {});
+      return auditHead;
+    }
+  );
+
+  vi.spyOn(AuditEvent, "findOne").mockImplementation(async (filter) => {
+    return auditEvents.find((e) => e.eventId === filter?.eventId) || null;
+  });
+
+  vi.spyOn(AuditEvent, "create").mockImplementation(async (data) => {
+    const payload = Array.isArray(data) ? data[0] : data;
+    const evt = new AuditEvent(payload);
+    const err = evt.validateSync();
+    if (err) throw err;
+    auditEvents.push(evt);
+    return Array.isArray(data) ? [evt] : evt;
+  });
 
   vi.spyOn(User, "findOne").mockImplementation((query) => {
     const matched = users.find((u) => matchUserOr(query, u)) || null;

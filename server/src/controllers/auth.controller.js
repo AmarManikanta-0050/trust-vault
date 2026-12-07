@@ -40,7 +40,7 @@ export async function login(req, res, next) {
 
 export async function logout(req, res, next) {
   try {
-    await logoutSession(req.session);
+    await logoutSession(req.session, req.user);
     res.clearCookie(ACCESS_COOKIE_NAME, getClearAuthCookieOptions());
 
     return res.status(200).json({

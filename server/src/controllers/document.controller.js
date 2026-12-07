@@ -1,3 +1,4 @@
+import { recordAuditEvent } from "../services/audit.service.js";
 import {
   createDocumentService,
   sanitizeDocument,
@@ -118,9 +119,22 @@ export function createDocumentController(options = {}) {
     },
 
     async preview(req, res, next) {
+      let result;
       try {
-        const result = await documentService.getPreviewStream({
+        result = await documentService.getPreviewStream({
           document: req.document,
+        });
+
+        await recordAuditEvent({
+          actorId: req.user._id,
+          actorType: req.user.accountRole || "user",
+          action: "DOCUMENT_PREVIEW",
+          documentId: req.document._id,
+          outcome: "success",
+          metadata: {
+            extension: req.document.extension,
+            restricted: !result.supported,
+          },
         });
 
         res.setHeader("X-Content-Type-Options", "nosniff");
@@ -152,14 +166,28 @@ export function createDocumentController(options = {}) {
 
         return pipeDocumentStream({ req, res, next, stream: result.stream });
       } catch (err) {
+        result?.stream?.destroy?.();
         return next(err);
       }
     },
 
     async download(req, res, next) {
+      let result;
       try {
-        const result = await documentService.getDownloadStream({
+        result = await documentService.getDownloadStream({
           document: req.document,
+        });
+
+        await recordAuditEvent({
+          actorId: req.user._id,
+          actorType: req.user.accountRole || "user",
+          action: "DOCUMENT_DOWNLOAD",
+          documentId: req.document._id,
+          outcome: "success",
+          metadata: {
+            extension: req.document.extension,
+            fileSize: req.document.fileSize,
+          },
         });
 
         res.setHeader("X-Content-Type-Options", "nosniff");
@@ -175,6 +203,7 @@ export function createDocumentController(options = {}) {
 
         return pipeDocumentStream({ req, res, next, stream: result.stream });
       } catch (err) {
+        result?.stream?.destroy?.();
         return next(err);
       }
     },
@@ -182,6 +211,7 @@ export function createDocumentController(options = {}) {
     async remove(req, res, next) {
       try {
         const document = await documentService.softDeleteDocument({
+          user: req.user,
           document: req.document,
         });
 

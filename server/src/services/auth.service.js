@@ -13,6 +13,7 @@ import {
   hashToken,
   signAccessToken,
 } from "../utils/token.js";
+import { recordAuditEvent, runWithAuditTransaction } from "./audit.service.js";
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const USERNAME_REGEX = /^[a-z0-9_.-]{3,30}$/;
@@ -109,14 +110,33 @@ export async function registerUser(payload) {
   const passwordHash = await bcrypt.hash(password, config.bcryptSaltRounds);
 
   // Public registration always assigns "user" and never reads client-supplied role/status flags.
-  const user = await User.create({
-    fullName,
-    username,
-    email,
-    passwordHash,
-    accountRole: "user",
-    emailVerified: false,
-    accountStatus: "active",
+  const user = await runWithAuditTransaction(async (session) => {
+    const userPayload = {
+      fullName,
+      username,
+      email,
+      passwordHash,
+      accountRole: "user",
+      emailVerified: false,
+      accountStatus: "active",
+    };
+    const created = session
+      ? await User.create([userPayload], { session })
+      : await User.create(userPayload);
+    const createdUser = Array.isArray(created) ? created[0] : created;
+
+    await recordAuditEvent(
+      {
+        actorId: createdUser._id,
+        actorType: "user",
+        action: "USER_REGISTER",
+        outcome: "success",
+        metadata: { username: createdUser.username },
+      },
+      { session }
+    );
+
+    return createdUser;
   });
 
   return sanitizeUser(user);
@@ -149,15 +169,39 @@ export async function loginUser(payload) {
 
   if (!user) {
     await bcrypt.compare(password, DUMMY_BCRYPT_HASH);
+    await recordAuditEvent({
+      actorId: null,
+      actorType: "anonymous",
+      action: "AUTH_LOGIN_FAILED",
+      outcome: "failure",
+      reason: "Invalid credentials",
+      metadata: { submittedIdentifier: identifier },
+    });
     throw new UnauthorizedError("Invalid email or password", "INVALID_CREDENTIALS");
   }
 
   const isPasswordValid = await bcrypt.compare(password, user.passwordHash);
   if (!isPasswordValid) {
+    await recordAuditEvent({
+      actorId: user._id,
+      actorType: user.accountRole || "user",
+      action: "AUTH_LOGIN_FAILED",
+      outcome: "failure",
+      reason: "Invalid credentials",
+      metadata: { submittedIdentifier: identifier },
+    });
     throw new UnauthorizedError("Invalid email or password", "INVALID_CREDENTIALS");
   }
 
   if (user.accountStatus !== "active") {
+    await recordAuditEvent({
+      actorId: user._id,
+      actorType: user.accountRole || "user",
+      action: "AUTH_LOGIN_FAILED",
+      outcome: "denied",
+      reason: "Account is disabled",
+      metadata: { submittedIdentifier: identifier },
+    });
     throw new ForbiddenError("Account is disabled", "ACCOUNT_DISABLED");
   }
 
@@ -167,12 +211,31 @@ export async function loginUser(payload) {
     Date.now() + config.sessionTtlDays * 24 * 60 * 60 * 1000
   );
 
-  const session = await Session.create({
-    userId: user._id,
-    refreshTokenHash: hashToken(rawRefreshToken),
-    status: "active",
-    expiresAt,
-    revokedAt: null,
+  const session = await runWithAuditTransaction(async (dbSession) => {
+    const sessionPayload = {
+      userId: user._id,
+      refreshTokenHash: hashToken(rawRefreshToken),
+      status: "active",
+      expiresAt,
+      revokedAt: null,
+    };
+    const created = dbSession
+      ? await Session.create([sessionPayload], { session: dbSession })
+      : await Session.create(sessionPayload);
+    const createdSession = Array.isArray(created) ? created[0] : created;
+
+    await recordAuditEvent(
+      {
+        actorId: user._id,
+        actorType: user.accountRole || "user",
+        action: "AUTH_LOGIN",
+        outcome: "success",
+        metadata: { sessionId: createdSession._id.toString() },
+      },
+      { session: dbSession }
+    );
+
+    return createdSession;
   });
 
   const accessToken = signAccessToken({
@@ -188,13 +251,27 @@ export async function loginUser(payload) {
   };
 }
 
-export async function logoutSession(session) {
+export async function logoutSession(session, user = null) {
   if (!session?._id) {
     return;
   }
 
-  await Session.updateOne(
-    { _id: session._id, status: "active" },
-    { $set: { status: "revoked", revokedAt: new Date() } }
-  );
+  await runWithAuditTransaction(async (dbSession) => {
+    await Session.updateOne(
+      { _id: session._id, status: "active" },
+      { $set: { status: "revoked", revokedAt: new Date() } },
+      dbSession ? { session: dbSession } : undefined
+    );
+
+    await recordAuditEvent(
+      {
+        actorId: user?._id || session.userId,
+        actorType: user?.accountRole || "user",
+        action: "AUTH_LOGOUT",
+        outcome: "success",
+        metadata: { sessionId: session._id.toString() },
+      },
+      { session: dbSession }
+    );
+  });
 }
