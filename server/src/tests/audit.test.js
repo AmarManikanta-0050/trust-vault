@@ -1,5 +1,5 @@
-import { Readable } from "node:stream";
-import { GetObjectCommand, PutObjectCommand } from "@aws-sdk/client-s3";
+import { Readable, Writable } from "node:stream";
+import mongoose from "mongoose";
 import request from "supertest";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "../app.js";
@@ -355,28 +355,61 @@ function setupInMemoryDb() {
   };
 }
 
-function setupMockR2Client() {
-  const objects = new Map();
-  const send = vi.fn(async (command) => {
-    if (command instanceof PutObjectCommand) {
-      objects.set(command.input.Key, {
-        body: Buffer.from(command.input.Body),
-        contentType: command.input.ContentType,
-      });
-      return {};
-    }
-    if (command instanceof GetObjectCommand) {
-      const obj = objects.get(command.input.Key);
-      if (!obj) throw new Error("NoSuchKey");
-      return {
-        Body: Readable.from(obj.body),
-        ContentLength: obj.body.length,
-        ContentType: obj.contentType,
-      };
-    }
-    return {};
+function setupMockGridFsBucket() {
+  const files = new Map();
+
+  const openUploadStream = vi.fn((filename, options = {}) => {
+    const chunks = [];
+    const id = new mongoose.Types.ObjectId();
+    return new Writable({
+      write(chunk, _encoding, callback) {
+        chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+        callback();
+      },
+      final(callback) {
+        const data = Buffer.concat(chunks);
+        files.set(filename, {
+          _id: id,
+          filename,
+          length: data.length,
+          metadata: options.metadata || {},
+          data,
+        });
+        callback();
+      },
+    });
   });
-  return { objects, client: { send } };
+
+  const find = vi.fn((query = {}) => {
+    const matched = [...files.values()].filter(
+      (f) => !query.filename || f.filename === query.filename
+    );
+    return {
+      limit(n) {
+        return { toArray: async () => matched.slice(0, n) };
+      },
+      toArray: async () => matched,
+    };
+  });
+
+  const openDownloadStream = vi.fn((id) => {
+    const entry = [...files.values()].find(
+      (f) => f._id.toString() === String(id)
+    );
+    if (!entry) throw new Error("FileNotFound");
+    return Readable.from(entry.data);
+  });
+
+  const deleteFn = vi.fn(async (id) => {
+    for (const [key, entry] of files.entries()) {
+      if (entry._id.toString() === String(id)) files.delete(key);
+    }
+  });
+
+  return {
+    files,
+    bucket: { openUploadStream, find, openDownloadStream, delete: deleteFn },
+  };
 }
 
 async function createVerifiedUser(
@@ -410,21 +443,16 @@ async function createVerifiedUser(
 
 describe("Tamper-Evident Audit Trail, Admin Controls, and Chain Verification (G5)", () => {
   let store;
-  let mockR2;
+  let mockGridFs;
 
   beforeEach(() => {
     process.env.NODE_ENV = "test";
     process.env.JWT_ACCESS_SECRET = "test-only-jwt-secret-at-least-32-characters";
     process.env.BCRYPT_SALT_ROUNDS = "4";
     process.env.CLIENT_URL = "http://localhost:5173";
-    process.env.R2_ACCOUNT_ID = "test-account-id";
-    process.env.R2_ACCESS_KEY_ID = "test-access-key";
-    process.env.R2_SECRET_ACCESS_KEY = "test-secret-key";
-    process.env.R2_BUCKET_NAME = "trustvault-private-test";
-    process.env.R2_ENDPOINT = "https://test-account-id.r2.cloudflarestorage.com";
 
     store = setupInMemoryDb();
-    mockR2 = setupMockR2Client();
+    mockGridFs = setupMockGridFsBucket();
   });
 
   afterEach(() => {
@@ -471,7 +499,7 @@ describe("Tamper-Evident Audit Trail, Admin Controls, and Chain Verification (G5
   });
 
   it("records exactly one linked audit event for every security-relevant action and verifies chain integrity", async () => {
-    const app = createApp({ s3Client: mockR2.client });
+    const app = createApp({ gridFsBucket: mockGridFs.bucket });
 
     const owner = await createVerifiedUser(app, store, {
       fullName: "Owner Audit",
@@ -576,7 +604,7 @@ describe("Tamper-Evident Audit Trail, Admin Controls, and Chain Verification (G5
   });
 
   it("enforces owner-only /api/audit routes with pagination/filters and exposes zero audit mutation routes", async () => {
-    const app = createApp({ s3Client: mockR2.client });
+    const app = createApp({ gridFsBucket: mockGridFs.bucket });
 
     const owner = await createVerifiedUser(app, store, {
       fullName: "Doc Owner",
@@ -671,7 +699,7 @@ describe("Tamper-Evident Audit Trail, Admin Controls, and Chain Verification (G5
   });
 
   it("enforces admin controls: blocks non-admins, denies admin content preview/download, revokes sessions on disable, and requires reason", async () => {
-    const app = createApp({ s3Client: mockR2.client });
+    const app = createApp({ gridFsBucket: mockGridFs.bucket });
 
     const owner = await createVerifiedUser(app, store, {
       fullName: "Normal Owner",
@@ -800,7 +828,7 @@ describe("Tamper-Evident Audit Trail, Admin Controls, and Chain Verification (G5
   });
 
   it("verifyAuditChain() detects altered fields, reordered events, and deleted records", async () => {
-    const app = createApp({ s3Client: mockR2.client });
+    const app = createApp({ gridFsBucket: mockGridFs.bucket });
 
     const owner = await createVerifiedUser(app, store, {
       fullName: "Tamper Tester",
@@ -882,8 +910,8 @@ describe("Tamper-Evident Audit Trail, Admin Controls, and Chain Verification (G5
     expect((await verifyAuditChain()).valid).toBe(true);
   });
 
-  it("fails closed on upload if audit persistence fails and triggers compensating R2 deletion", async () => {
-    const app = createApp({ s3Client: mockR2.client });
+  it("fails closed on upload if audit persistence fails and triggers compensating GridFS deletion", async () => {
+    const app = createApp({ gridFsBucket: mockGridFs.bucket });
 
     const owner = await createVerifiedUser(app, store, {
       fullName: "Fail Closed Owner",
@@ -902,10 +930,7 @@ describe("Tamper-Evident Audit Trail, Admin Controls, and Chain Verification (G5
 
     expect(res.status).toBe(500);
     expect(res.body.stack).toBeUndefined();
-    expect(mockR2.objects.size).toBe(1);
-    // DeleteObjectCommand was sent after AuditEvent.create failed
-    const lastCommand =
-      mockR2.client.send.mock.calls[mockR2.client.send.mock.calls.length - 1][0];
-    expect(lastCommand.constructor.name).toBe("DeleteObjectCommand");
+    expect(mockGridFs.bucket.delete).toHaveBeenCalledTimes(1);
+    expect(mockGridFs.files.size).toBe(0);
   });
 });

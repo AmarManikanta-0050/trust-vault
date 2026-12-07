@@ -1,5 +1,5 @@
-import { Readable } from "node:stream";
-import { GetObjectCommand, PutObjectCommand } from "@aws-sdk/client-s3";
+import { Readable, Writable } from "node:stream";
+import mongoose from "mongoose";
 import request from "supertest";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "../app.js";
@@ -318,34 +318,61 @@ function setupInMemoryDb() {
   return { users, sessions, documents, shares };
 }
 
-function setupMockR2Client() {
-  const objects = new Map();
+function setupMockGridFsBucket() {
+  const files = new Map();
 
-  const send = vi.fn(async (command) => {
-    if (command instanceof PutObjectCommand) {
-      objects.set(command.input.Key, {
-        body: Buffer.from(command.input.Body),
-        contentType: command.input.ContentType,
-      });
-      return {};
-    }
-
-    if (command instanceof GetObjectCommand) {
-      const obj = objects.get(command.input.Key);
-      if (!obj) {
-        throw new Error("NoSuchKey");
-      }
-      return {
-        Body: Readable.from(obj.body),
-        ContentLength: obj.body.length,
-        ContentType: obj.contentType,
-      };
-    }
-
-    return {};
+  const openUploadStream = vi.fn((filename, options = {}) => {
+    const chunks = [];
+    const id = new mongoose.Types.ObjectId();
+    return new Writable({
+      write(chunk, _encoding, callback) {
+        chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+        callback();
+      },
+      final(callback) {
+        const data = Buffer.concat(chunks);
+        files.set(filename, {
+          _id: id,
+          filename,
+          length: data.length,
+          metadata: options.metadata || {},
+          data,
+        });
+        callback();
+      },
+    });
   });
 
-  return { objects, client: { send } };
+  const find = vi.fn((query = {}) => {
+    const matched = [...files.values()].filter(
+      (f) => !query.filename || f.filename === query.filename
+    );
+    return {
+      limit(n) {
+        return { toArray: async () => matched.slice(0, n) };
+      },
+      toArray: async () => matched,
+    };
+  });
+
+  const openDownloadStream = vi.fn((id) => {
+    const entry = [...files.values()].find(
+      (f) => f._id.toString() === String(id)
+    );
+    if (!entry) throw new Error("FileNotFound");
+    return Readable.from(entry.data);
+  });
+
+  const deleteFn = vi.fn(async (id) => {
+    for (const [key, entry] of files.entries()) {
+      if (entry._id.toString() === String(id)) files.delete(key);
+    }
+  });
+
+  return {
+    files,
+    bucket: { openUploadStream, find, openDownloadStream, delete: deleteFn },
+  };
 }
 
 async function createUserSession(
@@ -380,21 +407,16 @@ async function createUserSession(
 
 describe("Authorization Engine, Sharing, Streaming, and Revocation (G1–G4)", () => {
   let store;
-  let mockR2;
+  let mockGridFs;
 
   beforeEach(() => {
     process.env.NODE_ENV = "test";
     process.env.JWT_ACCESS_SECRET = "test-only-jwt-secret-at-least-32-characters";
     process.env.BCRYPT_SALT_ROUNDS = "4";
     process.env.CLIENT_URL = "http://localhost:5173";
-    process.env.R2_ACCOUNT_ID = "test-account-id";
-    process.env.R2_ACCESS_KEY_ID = "test-access-key";
-    process.env.R2_SECRET_ACCESS_KEY = "test-secret-key";
-    process.env.R2_BUCKET_NAME = "trustvault-private-test";
-    process.env.R2_ENDPOINT = "https://test-account-id.r2.cloudflarestorage.com";
 
     store = setupInMemoryDb();
-    mockR2 = setupMockR2Client();
+    mockGridFs = setupMockGridFsBucket();
   });
 
   afterEach(() => {
@@ -402,7 +424,7 @@ describe("Authorization Engine, Sharing, Streaming, and Revocation (G1–G4)", (
   });
 
   it("enforces verified-only user search returning minimal fields while excluding self and disabled/unverified users", async () => {
-    const app = createApp({ s3Client: mockR2.client });
+    const app = createApp({ gridFsBucket: mockGridFs.bucket });
 
     const alice = await createUserSession(app, store, {
       fullName: "Alice Owner",
@@ -470,7 +492,7 @@ describe("Authorization Engine, Sharing, Streaming, and Revocation (G1–G4)", (
   });
 
   it("G1: blocks unauthenticated, unverified, disabled, and unshared IDOR access across metadata, preview, and download", async () => {
-    const app = createApp({ s3Client: mockR2.client });
+    const app = createApp({ gridFsBucket: mockGridFs.bucket });
 
     const owner = await createUserSession(app, store, {
       fullName: "Owner One",
@@ -496,7 +518,7 @@ describe("Authorization Engine, Sharing, Streaming, and Revocation (G1–G4)", (
       .set("Cookie", [owner.cookie])
       .attach("file", PDF_BYTES, "secret.pdf");
     const docId = uploadRes.body.data.document.id;
-    mockR2.client.send.mockClear();
+    mockGridFs.bucket.openDownloadStream.mockClear();
 
     // Unauthenticated
     expect((await request(app).get(`/api/documents/${docId}`)).status).toBe(401);
@@ -557,12 +579,12 @@ describe("Authorization Engine, Sharing, Streaming, and Revocation (G1–G4)", (
       .set("Cookie", [owner.cookie]);
     expect(disabledAttempt.status).toBe(403);
 
-    // No GetObjectCommand was ever executed for unauthorized/disabled callers
-    expect(mockR2.client.send).not.toHaveBeenCalled();
+    // No GridFS download stream was ever opened for unauthorized/disabled callers
+    expect(mockGridFs.bucket.openDownloadStream).not.toHaveBeenCalled();
   });
 
-  it("G3: enforces view vs download permissions, streams preview/download securely, and restricts Office preview without R2 download", async () => {
-    const app = createApp({ s3Client: mockR2.client });
+  it("G3: enforces view vs download permissions, streams preview/download securely, and restricts Office preview without GridFS download", async () => {
+    const app = createApp({ gridFsBucket: mockGridFs.bucket });
 
     const owner = await createUserSession(app, store, {
       fullName: "Owner PDF",
@@ -623,9 +645,9 @@ describe("Authorization Engine, Sharing, Streaming, and Revocation (G1–G4)", (
       .send({ recipientId: recipient.user.id, permission: "view" });
     expect(shareTxtRes.status).toBe(201);
 
-    mockR2.client.send.mockClear();
+    mockGridFs.bucket.openDownloadStream.mockClear();
 
-    // View-only recipient CAN preview supported PDF and UTF-8 TXT (streamed inline from R2)
+    // View-only recipient CAN preview supported PDF and UTF-8 TXT (streamed inline from GridFS)
     const previewPdf = await request(app)
       .get(`/api/documents/${pdfId}/preview`)
       .set("Cookie", [recipient.cookie]);
@@ -634,7 +656,7 @@ describe("Authorization Engine, Sharing, Streaming, and Revocation (G1–G4)", (
     expect(previewPdf.headers["content-disposition"]).toContain("inline");
     expect(previewPdf.headers["x-content-type-options"]).toBe("nosniff");
     expect(Buffer.from(previewPdf.body).equals(PDF_BYTES)).toBe(true);
-    expect(mockR2.client.send).toHaveBeenCalledTimes(1);
+    expect(mockGridFs.bucket.openDownloadStream).toHaveBeenCalledTimes(1);
 
     const previewTxt = await request(app)
       .get(`/api/documents/${txtId}/preview`)
@@ -645,16 +667,16 @@ describe("Authorization Engine, Sharing, Streaming, and Revocation (G1–G4)", (
     expect(previewTxt.headers["content-disposition"]).toContain("filename*=UTF-8''");
     expect(previewTxt.headers["x-content-type-options"]).toBe("nosniff");
     expect(previewTxt.text).toBe("Read-only UTF-8 preview: αβγ");
-    expect(mockR2.client.send).toHaveBeenCalledTimes(2);
+    expect(mockGridFs.bucket.openDownloadStream).toHaveBeenCalledTimes(2);
 
     // View-only recipient CANNOT download original PDF (G3)
     const blockedDownload = await request(app)
       .get(`/api/documents/${pdfId}/download`)
       .set("Cookie", [recipient.cookie]);
     expect(blockedDownload.status).toBe(403);
-    expect(mockR2.client.send).toHaveBeenCalledTimes(2);
+    expect(mockGridFs.bucket.openDownloadStream).toHaveBeenCalledTimes(2);
 
-    // Unsupported Office preview returns clear restricted-preview response WITHOUT touching R2
+    // Unsupported Office preview returns clear restricted-preview response WITHOUT touching GridFS
     const docxPreview = await request(app)
       .get(`/api/documents/${docxId}/preview`)
       .set("Cookie", [recipient.cookie]);
@@ -662,7 +684,7 @@ describe("Authorization Engine, Sharing, Streaming, and Revocation (G1–G4)", (
     expect(docxPreview.body.data.previewSupported).toBe(false);
     expect(docxPreview.body.data.restricted).toBe(true);
     expect(docxPreview.headers["x-content-type-options"]).toBe("nosniff");
-    expect(mockR2.client.send).toHaveBeenCalledTimes(2);
+    expect(mockGridFs.bucket.openDownloadStream).toHaveBeenCalledTimes(2);
 
     // Owner upgrades PDF share to download
     const upgradeRes = await request(app)
@@ -693,7 +715,7 @@ describe("Authorization Engine, Sharing, Streaming, and Revocation (G1–G4)", (
   });
 
   it("G2: immediately revokes access on share DELETE and blocks all access after document soft DELETE", async () => {
-    const app = createApp({ s3Client: mockR2.client });
+    const app = createApp({ gridFsBucket: mockGridFs.bucket });
 
     const owner = await createUserSession(app, store, {
       fullName: "Owner Revoke",
@@ -737,7 +759,7 @@ describe("Authorization Engine, Sharing, Streaming, and Revocation (G1–G4)", (
     expect(revokeRes.body.data.share.status).toBe("revoked");
     expect(revokeRes.body.data.share.revokedAt).toBeTruthy();
 
-    mockR2.client.send.mockClear();
+    mockGridFs.bucket.openDownloadStream.mockClear();
 
     // Immediately denied on next request with same active cookie
     expect(
@@ -761,7 +783,7 @@ describe("Authorization Engine, Sharing, Streaming, and Revocation (G1–G4)", (
           .set("Cookie", [recipient.cookie])
       ).status
     ).toBe(403);
-    expect(mockR2.client.send).not.toHaveBeenCalled();
+    expect(mockGridFs.bucket.openDownloadStream).not.toHaveBeenCalled();
 
     // Re-share works after revocation, then soft-delete immediately blocks everyone
     const updateRevokedRes = await request(app)
@@ -798,11 +820,11 @@ describe("Authorization Engine, Sharing, Streaming, and Revocation (G1–G4)", (
           .set("Cookie", [owner.cookie])
       ).status
     ).toBe(404);
-    expect(mockR2.client.send).not.toHaveBeenCalled();
+    expect(mockGridFs.bucket.openDownloadStream).not.toHaveBeenCalled();
   });
 
   it("G4: blocks non-owners from sharing, listing shares, updating permissions, revoking, or deleting, and enforces share-to-document binding", async () => {
-    const app = createApp({ s3Client: mockR2.client });
+    const app = createApp({ gridFsBucket: mockGridFs.bucket });
 
     const ownerA = await createUserSession(app, store, {
       fullName: "Owner A",

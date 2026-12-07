@@ -35,7 +35,8 @@ export function sanitizeDocument(doc) {
 
 export function createDocumentService(options = {}) {
   const storageService =
-    options.storageService || createStorageService({ s3Client: options.s3Client });
+    options.storageService ||
+    createStorageService({ gridFsBucket: options.gridFsBucket });
 
   return {
     async uploadDocument({ user, file }) {
@@ -98,11 +99,11 @@ export function createDocumentService(options = {}) {
         return sanitizeDocument(doc);
       } catch (dbErr) {
         try {
-          await storageService.deleteObject({ key: storageKey });
+          await storageService.deletePrivateObject({ key: storageKey });
         } catch (cleanupErr) {
           if (process.env.NODE_ENV !== "test") {
-            console.error("Compensating R2 object cleanup failed", {
-              code: cleanupErr?.code || "R2_CLEANUP_FAILED",
+            console.error("Compensating GridFS object cleanup failed", {
+              code: cleanupErr?.code || "STORAGE_CLEANUP_FAILED",
             });
           }
         }
@@ -194,7 +195,7 @@ export function createDocumentService(options = {}) {
         };
       }
 
-      const object = await storageService.getObjectStream({
+      const object = await storageService.getPrivateObjectStream({
         key: document.storageKey,
       });
 
@@ -214,7 +215,7 @@ export function createDocumentService(options = {}) {
         throw new NotFoundError("Document is unavailable", "DOCUMENT_UNAVAILABLE");
       }
 
-      const object = await storageService.getObjectStream({
+      const object = await storageService.getPrivateObjectStream({
         key: document.storageKey,
       });
 

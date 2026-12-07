@@ -1,28 +1,27 @@
 import { Readable } from "node:stream";
+import { pipeline } from "node:stream/promises";
+import mongoose from "mongoose";
 import {
-  DeleteObjectCommand,
-  GetObjectCommand,
-  PutObjectCommand,
-  S3Client,
-} from "@aws-sdk/client-s3";
-import { getStorageConfig, validateStorageConfig } from "../config/storage.js";
+  DEFAULT_GRIDFS_BUCKET_NAME,
+  getStorageConfig,
+} from "../config/storage.js";
 import { ServiceUnavailableError } from "../utils/errors.js";
 
-export function createR2Client() {
-  const r2 = validateStorageConfig();
+export function getGridFsBucket(bucketNameOverride) {
+  const db = mongoose.connection?.db;
+  if (!db) {
+    throw new ServiceUnavailableError("Document service temporarily unavailable");
+  }
 
-  return new S3Client({
-    region: "auto",
-    endpoint: r2.endpoint,
-    forcePathStyle: true,
-    credentials: {
-      accessKeyId: r2.accessKeyId,
-      secretAccessKey: r2.secretAccessKey,
-    },
-  });
+  const bucketName =
+    bucketNameOverride ||
+    getStorageConfig().bucketName ||
+    DEFAULT_GRIDFS_BUCKET_NAME;
+
+  return new mongoose.mongo.GridFSBucket(db, { bucketName });
 }
 
-function normalizeBodyToStream(body) {
+function toReadableStream(body) {
   if (!body) {
     throw new ServiceUnavailableError("Document service temporarily unavailable");
   }
@@ -43,42 +42,32 @@ function normalizeBodyToStream(body) {
 }
 
 export function createStorageService(options = {}) {
-  let client = options.s3Client || null;
-
-  const getClient = () => {
-    if (!client) {
-      client = createR2Client();
+  const resolveBucket = () => {
+    if (options.gridFsBucket) {
+      return options.gridFsBucket;
     }
-    return client;
-  };
-
-  const getBucketName = () => {
-    if (options.bucketName) {
-      return options.bucketName;
-    }
-
-    if (options.s3Client) {
-      const cfg = getStorageConfig();
-      if (cfg.bucketName) {
-        return cfg.bucketName;
-      }
-    }
-
-    return validateStorageConfig().bucketName;
+    return getGridFsBucket(options.bucketName);
   };
 
   return {
     async uploadPrivateObject({ key, body, contentType }) {
-      const bucket = getBucketName();
-      const command = new PutObjectCommand({
-        Bucket: bucket,
-        Key: key,
-        Body: body,
-        ContentType: contentType,
-      });
+      if (!key || typeof key !== "string") {
+        throw new ServiceUnavailableError(
+          "Document service temporarily unavailable"
+        );
+      }
 
       try {
-        await getClient().send(command);
+        const bucket = resolveBucket();
+        const sourceStream = toReadableStream(body);
+        const uploadStream = bucket.openUploadStream(key, {
+          metadata: {
+            contentType: contentType || "application/octet-stream",
+            storageKey: key,
+          },
+        });
+
+        await pipeline(sourceStream, uploadStream);
       } catch {
         throw new ServiceUnavailableError(
           "Document service temporarily unavailable"
@@ -86,16 +75,24 @@ export function createStorageService(options = {}) {
       }
     },
 
-    async getObjectStream({ key }) {
-      const bucket = getBucketName();
-      const command = new GetObjectCommand({
-        Bucket: bucket,
-        Key: key,
-      });
+    async getPrivateObjectStream({ key }) {
+      if (!key || typeof key !== "string") {
+        throw new ServiceUnavailableError(
+          "Document service temporarily unavailable"
+        );
+      }
 
-      let response;
+      let fileDoc;
+      let stream;
+
       try {
-        response = await getClient().send(command);
+        const bucket = resolveBucket();
+        const files = await bucket.find({ filename: key }).limit(1).toArray();
+        if (!files || files.length === 0) {
+          throw new Error("GridFS file missing");
+        }
+        fileDoc = files[0];
+        stream = bucket.openDownloadStream(fileDoc._id);
       } catch {
         throw new ServiceUnavailableError(
           "Document service temporarily unavailable"
@@ -103,21 +100,25 @@ export function createStorageService(options = {}) {
       }
 
       return {
-        stream: normalizeBodyToStream(response?.Body),
-        contentLength: response?.ContentLength,
-        contentType: response?.ContentType,
+        stream,
+        contentLength: fileDoc.length,
+        contentType: fileDoc.metadata?.contentType,
       };
     },
 
-    async deleteObject({ key }) {
-      const bucket = getBucketName();
-      const command = new DeleteObjectCommand({
-        Bucket: bucket,
-        Key: key,
-      });
+    async deletePrivateObject({ key }) {
+      if (!key || typeof key !== "string") {
+        throw new ServiceUnavailableError(
+          "Document service temporarily unavailable"
+        );
+      }
 
       try {
-        await getClient().send(command);
+        const bucket = resolveBucket();
+        const files = await bucket.find({ filename: key }).toArray();
+        for (const fileDoc of files) {
+          await bucket.delete(fileDoc._id);
+        }
       } catch {
         throw new ServiceUnavailableError(
           "Document service temporarily unavailable"
@@ -125,4 +126,16 @@ export function createStorageService(options = {}) {
       }
     },
   };
+}
+
+export async function uploadPrivateObject(params) {
+  return createStorageService().uploadPrivateObject(params);
+}
+
+export async function getPrivateObjectStream(params) {
+  return createStorageService().getPrivateObjectStream(params);
+}
+
+export async function deletePrivateObject(params) {
+  return createStorageService().deletePrivateObject(params);
 }

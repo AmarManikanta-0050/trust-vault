@@ -400,7 +400,7 @@ describe("Authentication API, Session Revocation, Rate Limiting, and Error Handl
     testApp.get("/boom", (_req, _res, next) => {
       next(
         new Error(
-          "mongodb+srv://admin:supersecret@cluster.example.net/trustvault R2_SECRET_ACCESS_KEY=secret123"
+          "mongodb+srv://admin:supersecret@cluster.example.net/trustvault JWT_ACCESS_SECRET=secret123"
         )
       );
     });
@@ -415,17 +415,21 @@ describe("Authentication API, Session Revocation, Rate Limiting, and Error Handl
     });
     expect(JSON.stringify(boomRes.body)).not.toContain("supersecret");
     expect(JSON.stringify(boomRes.body)).not.toContain("mongodb+srv");
-    expect(JSON.stringify(boomRes.body)).not.toContain("R2_SECRET_ACCESS_KEY");
+    expect(JSON.stringify(boomRes.body)).not.toContain("JWT_ACCESS_SECRET");
   });
 
-  it("fails closed when required startup or R2 storage environment variables are missing", () => {
+  it("fails closed when required startup or GridFS database environment variables are missing", () => {
     delete process.env.MONGODB_URI;
     delete process.env.JWT_ACCESS_SECRET;
     expect(() => validateStartupConfig()).toThrow(
       /MONGODB_URI.*JWT_ACCESS_SECRET/
     );
+    expect(() => validateStorageConfig()).toThrow(/MONGODB_URI/);
 
-    delete process.env.R2_ACCOUNT_ID;
-    expect(() => validateStorageConfig()).toThrow(/R2_ACCOUNT_ID/);
+    process.env.MONGODB_URI = "mongodb://localhost:27017/trustvault";
+    expect(validateStorageConfig()).toEqual({
+      provider: "mongodb-gridfs",
+      bucketName: "trustvault_files",
+    });
   });
 });

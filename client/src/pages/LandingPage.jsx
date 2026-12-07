@@ -13,7 +13,7 @@ const GUARANTEES = [
     code: "G1",
     title: "Unauthorized Access Blocked",
     description:
-      "Private Cloudflare R2 storage with server-verified sessions and live MongoDB checks. Zero public object URLs.",
+      "Private MongoDB GridFS storage with server-verified sessions and live permission checks. Zero public file URLs.",
     icon: LockKeyhole,
   },
   {
@@ -92,13 +92,13 @@ export function LandingPage() {
       <main className="mx-auto max-w-6xl px-4 py-14 sm:px-6">
         <div className="max-w-3xl">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-teal-50 px-3 py-1 text-xs font-semibold text-teal-700 ring-1 ring-inset ring-teal-200">
-            Zero-Trust Document Sharing · MERN + Cloudflare R2
+            Zero-Trust Document Sharing · MERN + MongoDB GridFS
           </span>
           <h1 className="mt-4 text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
             Confidential document sharing enforced at every backend boundary.
           </h1>
           <p className="mt-4 text-base leading-relaxed text-slate-600">
-            TrustVault pairs private Cloudflare R2 storage with revocable
+            TrustVault pairs private MongoDB GridFS storage with revocable
             database-backed sessions, server-enforced view/download controls,
             instant revocation, and a cryptographically hash-chained audit trail.
           </p>

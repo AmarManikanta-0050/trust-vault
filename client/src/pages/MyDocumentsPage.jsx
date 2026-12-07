@@ -122,7 +122,7 @@ export function MyDocumentsPage() {
       <div>
         <h1 className="text-xl font-bold text-slate-900">My Documents</h1>
         <p className="text-xs text-slate-500">
-          Files are private by default and stored in Cloudflare R2 with server-generated keys.
+          Files are private by default and stored in MongoDB GridFS (trustvault_files) with server-generated keys.
         </p>
       </div>
 

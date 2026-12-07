@@ -1,28 +1,20 @@
 import { getConfig } from "./environment.js";
 
-const REQUIRED_R2_FIELDS = [
-  ["accountId", "R2_ACCOUNT_ID"],
-  ["accessKeyId", "R2_ACCESS_KEY_ID"],
-  ["secretAccessKey", "R2_SECRET_ACCESS_KEY"],
-  ["bucketName", "R2_BUCKET_NAME"],
-  ["endpoint", "R2_ENDPOINT"],
-];
+export const DEFAULT_GRIDFS_BUCKET_NAME = "trustvault_files";
 
 export function getStorageConfig() {
-  return getConfig().r2;
+  const config = getConfig();
+  return {
+    provider: "mongodb-gridfs",
+    bucketName: config.gridFsBucketName || DEFAULT_GRIDFS_BUCKET_NAME,
+  };
 }
 
 export function validateStorageConfig() {
-  const r2 = getStorageConfig();
-  const missing = REQUIRED_R2_FIELDS.filter(([key]) => !r2[key]).map(
-    ([, envName]) => envName
-  );
-
-  if (missing.length > 0) {
-    throw new Error(
-      `Missing required Cloudflare R2 variable(s): ${missing.join(", ")}`
-    );
+  const config = getConfig();
+  if (!config.mongoUri) {
+    throw new Error("MONGODB_URI is required for MongoDB GridFS document storage");
   }
 
-  return r2;
+  return getStorageConfig();
 }

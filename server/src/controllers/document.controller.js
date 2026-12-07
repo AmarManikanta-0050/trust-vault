@@ -47,7 +47,7 @@ export function createDocumentController(options = {}) {
     options.documentService ||
     createDocumentService({
       storageService: options.storageService,
-      s3Client: options.s3Client,
+      gridFsBucket: options.gridFsBucket,
     });
 
   return {

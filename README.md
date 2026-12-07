@@ -1,6 +1,6 @@
 # TrustVault
 
-> Secure document-sharing platform built on the **MERN stack** (MongoDB, Express, React, Node.js) with **Cloudflare R2** object storage.
+> Secure document-sharing platform built on the **MERN stack** (MongoDB, Express, React, Node.js) with **MongoDB GridFS** private binary document storage (`trustvault_files`).
 
 ---
 
@@ -15,9 +15,9 @@ TrustVault enables document owners to upload, share, and manage sensitive docume
 | Layer | Technology | Role |
 | :--- | :--- | :--- |
 | **Frontend** | React + Vite + Tailwind CSS (`client/`) | Enterprise SaaS UI (Landing, Auth, Dashboard, My Documents, Shared With Me, Audit Trail, Admin Console) with Axios (`withCredentials: true`) |
-| **Backend API** | Node.js + Express (`server/`) | Authentication, session revocation, central authorization (`G1`–`G4`), file validation, private R2 streaming, document sharing/revocation, and audit recording (`G5`) |
+| **Backend API** | Node.js + Express (`server/`) | Authentication, session revocation, central authorization (`G1`–`G4`), file validation, private GridFS streaming, document sharing/revocation, and audit recording (`G5`) |
 | **Database** | MongoDB + Mongoose | `User`, `Session`, `Document`, `Share`, `AuditEvent`, and `AuditHead` collections |
-| **Object Storage** | Cloudflare R2 (`@aws-sdk/client-s3`) | Private document blob storage and Express-proxied streaming (`PutObjectCommand` / `GetObjectCommand` / `DeleteObjectCommand`, no public ACLs or presigned URLs) |
+| **Binary File Storage** | MongoDB GridFS (`trustvault_files`) | Private chunked document storage via `mongoose.mongo.GridFSBucket` on `MONGODB_URI` with Express-proxied streaming (zero public file URLs) |
 
 ---
 
@@ -25,7 +25,7 @@ TrustVault enables document owners to upload, share, and manage sensitive docume
 
 See [THREATS.md](THREATS.md) for threat scenarios, code mitigations, and test evidence for each guarantee:
 
-- **G1 — Unauthorized Access:** Prevent unauthenticated or unauthorized access to API routes, metadata, and R2 document objects.
+- **G1 — Unauthorized Access:** Prevent unauthenticated or unauthorized access to API routes, metadata, and private GridFS document chunks.
 - **G2 — Immediate Revocation:** Revoked sessions and share grants lose access immediately on subsequent requests.
 - **G3 — Permission Enforcement:** Enforce granular document permissions (`view` vs. `download`) and account roles strictly on the server.
 - **G4 — Owner-Only Controls:** Restrict sharing, permission changes, revocation, and document deletion exclusively to verified owners.
@@ -51,12 +51,12 @@ See [THREATS.md](THREATS.md) for threat scenarios, code mitigations, and test ev
 - **Verified User Search (`/api/users`):**
   - `GET /api/users/search?q=` — Restricted to authenticated, verified users (`requireVerified`); searches active, verified users by email or username (with escaped regex) and returns minimal `{ _id, fullName, username, email }`, excluding self and disabled/unverified accounts.
 - **Private Document Upload, Access, Streaming & Deletion (`/api/documents`):**
-  - `POST /api/documents` — Validates multipart uploads via `multer` memory storage (`10 MB` max), extension allowlist (`pdf`, `doc`, `docx`, `txt`, `xls`, `xlsx`, `ppt`, `pptx`, `png`, `jpg`, `jpeg`, `webp`), declared MIME type, `file-type` magic-byte signatures (plus strict UTF-8/control-char check for `.txt`), non-empty size, and safe normalized filenames. Generates backend UUID keys (`docs/<ownerId>/<uuid>.<ext>`), computes SHA-256 checksums, uploads to private Cloudflare R2 via `@aws-sdk/client-s3` (no public ACLs, no `getSignedUrl`), saves `Document` records (`status: "active"`), and performs compensating R2 deletion if the MongoDB write fails.
+  - `POST /api/documents` — Validates multipart uploads via `multer` memory storage (`10 MB` max), extension allowlist (`pdf`, `doc`, `docx`, `txt`, `xls`, `xlsx`, `ppt`, `pptx`, `png`, `jpg`, `jpeg`, `webp`), declared MIME type, `file-type` magic-byte signatures (plus strict UTF-8/control-char check for `.txt`), non-empty size, and safe normalized filenames. Generates backend UUID keys (`docs/<ownerId>/<uuid>.<ext>`), computes SHA-256 checksums, streams binary chunks into the private MongoDB GridFS bucket (`trustvault_files`) via `uploadPrivateObject`, saves `Document` records (`status: "active"`), and performs compensating GridFS deletion (`deletePrivateObject`) if the MongoDB metadata write fails.
   - `GET /api/documents/owned` — Lists active documents owned by the authenticated user while excluding internal `storageKey`.
-  - `GET /api/documents/shared` — Lists active documents shared with the authenticated user via active `Share` records, including `permission` (`"view"` or `"download"`) and excluding `storageKey`.
+  - `GET /api/documents/shared` — Lists active documents shared with the authenticated user via active `Share` records, including `permission` (`"view"` or `"download"`), owner details, and excluding `storageKey`.
   - `GET /api/documents/:id` — Enforces live MongoDB authorization (`authorizeDocument("metadata")`) and returns sanitized metadata (excluding `storageKey`) for owners or active recipients.
-  - `GET /api/documents/:id/preview` — Enforces `authorizeDocument("preview")`; streams supported formats (`pdf`, `png`, `jpg`, `jpeg`, `webp`, `txt`) directly from private R2 through Express with `Content-Disposition: inline`, `X-Content-Type-Options: nosniff`, and `Cache-Control: no-store, private`, and returns a restricted-preview JSON response for unsupported Office formats without downloading raw bytes from R2.
-  - `GET /api/documents/:id/download` — Strictly enforces owner or `permission === "download"` (`authorizeDocument("download")`) and streams raw bytes from private R2 with `Content-Disposition: attachment` and `X-Content-Type-Options: nosniff`.
+  - `GET /api/documents/:id/preview` — Enforces `authorizeDocument("preview")`; streams supported formats (`pdf`, `png`, `jpg`, `jpeg`, `webp`, `txt`) directly from private GridFS (`getPrivateObjectStream`) through Express with `Content-Disposition: inline`, `X-Content-Type-Options: nosniff`, and `Cache-Control: no-store, private`, and returns a restricted-preview JSON response for unsupported Office formats without reading raw bytes from GridFS.
+  - `GET /api/documents/:id/download` — Strictly enforces owner or `permission === "download"` (`authorizeDocument("download")`) and streams raw bytes from private GridFS with `Content-Disposition: attachment` and `X-Content-Type-Options: nosniff`.
   - `DELETE /api/documents/:id` — Enforces ownership (`authorizeDocument("owner")`) and soft-deletes the document (`status: "deleted"`, `deletedAt`), immediately blocking all subsequent access.
 - **Document Sharing & Immediate Revocation (`/api/documents/:id/shares`):**
   - All endpoints strictly enforce `document.ownerId.equals(req.user._id)` on the server (`authorizeDocument("owner")`):
@@ -91,7 +91,7 @@ See [THREATS.md](THREATS.md) for threat scenarios, code mitigations, and test ev
   - **API & Deployment Config:** Axios client (`withCredentials: true`, `baseURL: import.meta.env.VITE_API_BASE_URL || "/api"`), Vite dev proxy forwarding `/api` to `http://localhost:5000`, and `client/vercel.json` SPA routing rewrite.
 
 ### Pending Implementation
-- Email verification endpoints and external R2 checkpoint storage/signing keys (`PRD Section 12.6`).
+- Email verification endpoints and external audit checkpoint storage/signing keys (`PRD Section 12.6`).
 
 ---
 
@@ -149,7 +149,7 @@ trust-vault/
         ├── config/
         │   ├── database.js             # Mongoose connection / disconnection helpers
         │   ├── environment.js          # Env parsing and fail-closed startup validation
-        │   └── storage.js              # Cloudflare R2 configuration & validation helpers
+        │   └── storage.js              # MongoDB GridFS bucket configuration & validation helpers
         ├── controllers/
         │   ├── admin.controller.js     # HTTP handlers for /api/admin/*
         │   ├── audit.controller.js     # HTTP handlers for /api/audit/*
@@ -184,10 +184,10 @@ trust-vault/
         │   ├── admin.service.js        # Admin user status management & reasoned exceptional document controls
         │   ├── audit.service.js        # Atomic hash-chained AuditEvent/AuditHead persistence & chain verification
         │   ├── auth.service.js         # Registration, login, session creation, and logout logic
-        │   ├── document.service.js     # Private upload, compensating R2 rollback, listing, streaming, soft delete
+        │   ├── document.service.js     # Private upload, compensating GridFS rollback, listing, streaming, soft delete
         │   ├── permission.service.js   # Central live-MongoDB authorizeDocumentAccess engine
         │   ├── share.service.js        # Share creation, listing, permission update, and immediate revocation
-        │   ├── storage.service.js      # Private Cloudflare R2 S3 client & stream wrapper (no public ACLs or presigned URLs)
+        │   ├── storage.service.js      # Private MongoDB GridFSBucket (trustvault_files) upload, stream & delete wrapper
         │   └── user.service.js         # Minimal verified-user search service
         ├── utils/
         │   ├── auditHash.js            # Deterministic canonical JSON serialization & SHA-256 chain hashing
@@ -209,8 +209,7 @@ trust-vault/
 
 ### Prerequisites
 - **Node.js** (v22+ LTS recommended) and **npm**
-- **MongoDB** (local instance or MongoDB Atlas URI)
-- **Cloudflare R2** bucket and S3-compatible API credentials (for document storage features)
+- **MongoDB** (local instance or MongoDB Atlas URI — also hosts the `trustvault_files` GridFS bucket)
 
 ### Environment Variables (`server/.env`)
 Copy `server/.env.example` to `server/.env` and set values (never commit `.env` or `.env.*`):
@@ -220,12 +219,7 @@ Copy `server/.env.example` to `server/.env` and set values (never commit `.env` 
   - `MONGODB_URI`
   - `JWT_ACCESS_SECRET`
   - `CLIENT_URL`
-  - `R2_ACCOUNT_ID`
-  - `R2_ACCESS_KEY_ID`
-  - `R2_SECRET_ACCESS_KEY`
-  - `R2_BUCKET_NAME`
-  - `R2_ENDPOINT`
-- **Optional tuning & admin seeding variables:** `NODE_ENV`, `JWT_ACCESS_EXPIRES_IN`, `SESSION_TTL_DAYS`, `BCRYPT_SALT_ROUNDS`, `COOKIE_SECURE`, `LOGIN_RATE_LIMIT_WINDOW_MS`, `LOGIN_RATE_LIMIT_MAX`, `ADMIN_EMAIL`, `ADMIN_USERNAME`, `ADMIN_PASSWORD`, `ADMIN_FULL_NAME`
+- **Optional tuning & admin seeding variables:** `NODE_ENV`, `JWT_ACCESS_EXPIRES_IN`, `SESSION_TTL_DAYS`, `BCRYPT_SALT_ROUNDS`, `COOKIE_SECURE`, `LOGIN_RATE_LIMIT_WINDOW_MS`, `LOGIN_RATE_LIMIT_MAX`, `GRIDFS_BUCKET_NAME`, `ADMIN_EMAIL`, `ADMIN_USERNAME`, `ADMIN_PASSWORD`, `ADMIN_FULL_NAME`
 
 ### Install, Run & Test (`server/` and `client/`)
 
@@ -233,9 +227,9 @@ Copy `server/.env.example` to `server/.env` and set values (never commit `.env` 
 # 1. Backend
 cd server
 npm install
-cp .env.example .env   # then fill in MONGODB_URI, JWT_ACCESS_SECRET, and R2_* variables
+cp .env.example .env   # then fill in MONGODB_URI and JWT_ACCESS_SECRET
 
-# Run backend unit, integration & E2E security tests (uses mocked Mongoose/S3)
+# Run backend unit, integration & E2E security tests (uses mocked Mongoose/GridFS)
 npm test
 
 # Provision or promote an administrator account (requires ADMIN_EMAIL, ADMIN_USERNAME, ADMIN_PASSWORD)

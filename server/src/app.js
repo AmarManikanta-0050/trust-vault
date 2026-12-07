@@ -52,7 +52,7 @@ export function createApp(options = {}) {
     createDocumentRouter({
       documentService: options.documentService,
       storageService: options.storageService,
-      s3Client: options.s3Client,
+      gridFsBucket: options.gridFsBucket,
     })
   );
 

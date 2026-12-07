@@ -42,13 +42,7 @@ export function getConfig() {
       15 * 60 * 1000
     ),
     loginRateLimitMax: parsePositiveInt(process.env.LOGIN_RATE_LIMIT_MAX, 10),
-    r2: {
-      accountId: process.env.R2_ACCOUNT_ID || "",
-      accessKeyId: process.env.R2_ACCESS_KEY_ID || "",
-      secretAccessKey: process.env.R2_SECRET_ACCESS_KEY || "",
-      bucketName: process.env.R2_BUCKET_NAME || "",
-      endpoint: process.env.R2_ENDPOINT || "",
-    },
+    gridFsBucketName: process.env.GRIDFS_BUCKET_NAME || "trustvault_files",
   };
 }
 
