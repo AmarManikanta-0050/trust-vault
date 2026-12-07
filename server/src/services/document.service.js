@@ -1,9 +1,18 @@
 import crypto from "node:crypto";
 import { Document } from "../models/Document.js";
 import { Share } from "../models/Share.js";
-import { UnauthorizedError } from "../utils/errors.js";
+import { NotFoundError, UnauthorizedError } from "../utils/errors.js";
 import { validateUploadedFile } from "../utils/fileValidation.js";
 import { createStorageService } from "./storage.service.js";
+
+export const PREVIEWABLE_EXTENSIONS = new Set([
+  "pdf",
+  "png",
+  "jpg",
+  "jpeg",
+  "webp",
+  "txt",
+]);
 
 export function sanitizeDocument(doc) {
   return {
@@ -113,6 +122,61 @@ export function createDocumentService(options = {}) {
           permission: share.permission,
           sharedAt: share.createdAt,
         }));
+    },
+
+    async getPreviewStream({ document }) {
+      if (!document || document.status !== "active") {
+        throw new NotFoundError("Document is unavailable", "DOCUMENT_UNAVAILABLE");
+      }
+
+      if (!PREVIEWABLE_EXTENSIONS.has(document.extension)) {
+        return {
+          supported: false,
+          document: sanitizeDocument(document),
+        };
+      }
+
+      const object = await storageService.getObjectStream({
+        key: document.storageKey,
+      });
+
+      return {
+        supported: true,
+        stream: object.stream,
+        contentLength: object.contentLength ?? document.fileSize,
+        contentType:
+          document.extension === "txt"
+            ? "text/plain; charset=utf-8"
+            : document.mimeType,
+      };
+    },
+
+    async getDownloadStream({ document }) {
+      if (!document || document.status !== "active") {
+        throw new NotFoundError("Document is unavailable", "DOCUMENT_UNAVAILABLE");
+      }
+
+      const object = await storageService.getObjectStream({
+        key: document.storageKey,
+      });
+
+      return {
+        stream: object.stream,
+        contentLength: object.contentLength ?? document.fileSize,
+        contentType: document.mimeType,
+      };
+    },
+
+    async softDeleteDocument({ document }) {
+      if (!document || document.status !== "active") {
+        throw new NotFoundError("Document is unavailable", "DOCUMENT_UNAVAILABLE");
+      }
+
+      document.status = "deleted";
+      document.deletedAt = new Date();
+      await document.save();
+
+      return sanitizeDocument(document);
     },
   };
 }

@@ -6,6 +6,7 @@ import { getConfig } from "./config/environment.js";
 import { errorHandler, notFoundHandler } from "./middleware/errorHandler.js";
 import { createAuthRouter } from "./routes/auth.routes.js";
 import { createDocumentRouter } from "./routes/document.routes.js";
+import { createUserRouter } from "./routes/user.routes.js";
 
 export function createApp(options = {}) {
   const app = express();
@@ -41,6 +42,7 @@ export function createApp(options = {}) {
   });
 
   app.use("/api/auth", createAuthRouter({ loginRateLimiter: options.loginRateLimiter }));
+  app.use("/api/users", createUserRouter());
   app.use(
     "/api/documents",
     createDocumentRouter({

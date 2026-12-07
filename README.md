@@ -15,9 +15,9 @@ TrustVault enables document owners to upload, share, and manage sensitive docume
 | Layer | Technology | Role |
 | :--- | :--- | :--- |
 | **Frontend** | React _(planned)_ | Authenticated UI for document upload, sharing, permission management, revocation, and audit log viewing |
-| **Backend API** | Node.js + Express (`server/`) | Authentication, database-backed session revocation, file validation, private Cloudflare R2 storage, document listing, authorization (`G1`–`G4`), and audit recording (`G5`) |
+| **Backend API** | Node.js + Express (`server/`) | Authentication, session revocation, central authorization (`G1`–`G4`), file validation, private R2 streaming, document sharing/revocation, and audit recording (`G5`) |
 | **Database** | MongoDB + Mongoose | `User`, `Session`, `Document`, `Share`, `AuditEvent`, and `AuditHead` collections |
-| **Object Storage** | Cloudflare R2 (`@aws-sdk/client-s3`) | Private document blob storage (`PutObjectCommand` / `DeleteObjectCommand`, no public ACLs, no presigned URLs) |
+| **Object Storage** | Cloudflare R2 (`@aws-sdk/client-s3`) | Private document blob storage and Express-proxied streaming (`PutObjectCommand` / `GetObjectCommand` / `DeleteObjectCommand`, no public ACLs or presigned URLs) |
 
 ---
 
@@ -48,17 +48,30 @@ See [THREATS.md](THREATS.md) for threat scenarios, code mitigations, and test ev
   - `POST /api/auth/login` — Authenticates by email or username, rejects disabled accounts, creates an active `Session` record in MongoDB, and issues a short-lived signed JWT inside an `HttpOnly`, `SameSite=Lax` cookie (`tv_access_token`).
   - `POST /api/auth/logout` — Revokes the active `Session` in MongoDB (`status: "revoked"`, `revokedAt`) and clears the auth cookie.
   - `GET /api/auth/me` — Verifies JWT, active MongoDB `Session`, and active MongoDB `User` before returning sanitized user details.
-- **Private Document Upload & Listing (`/api/documents`, protected by `authenticate`):**
+- **Verified User Search (`/api/users`):**
+  - `GET /api/users/search?q=` — Restricted to authenticated, verified users (`requireVerified`); searches active, verified users by email or username (with escaped regex) and returns minimal `{ _id, fullName, username, email }`, excluding self and disabled/unverified accounts.
+- **Private Document Upload, Access, Streaming & Deletion (`/api/documents`):**
   - `POST /api/documents` — Validates multipart uploads via `multer` memory storage (`10 MB` max), extension allowlist (`pdf`, `doc`, `docx`, `txt`, `xls`, `xlsx`, `ppt`, `pptx`, `png`, `jpg`, `jpeg`, `webp`), declared MIME type, `file-type` magic-byte signatures (plus strict UTF-8/control-char check for `.txt`), non-empty size, and safe normalized filenames. Generates backend UUID keys (`docs/<ownerId>/<uuid>.<ext>`), computes SHA-256 checksums, uploads to private Cloudflare R2 via `@aws-sdk/client-s3` (no public ACLs, no `getSignedUrl`), saves `Document` records (`status: "active"`), and performs compensating R2 deletion if the MongoDB write fails.
   - `GET /api/documents/owned` — Lists active documents owned by the authenticated user while excluding internal `storageKey`.
   - `GET /api/documents/shared` — Lists active documents shared with the authenticated user via active `Share` records, including `permission` (`"view"` or `"download"`) and excluding `storageKey`.
+  - `GET /api/documents/:id` — Enforces live MongoDB authorization (`authorizeDocument("metadata")`) and returns sanitized metadata (excluding `storageKey`) for owners or active recipients.
+  - `GET /api/documents/:id/preview` — Enforces `authorizeDocument("preview")`; streams supported formats (`pdf`, `png`, `jpg`, `jpeg`, `webp`, `txt`) directly from private R2 through Express with `Content-Disposition: inline`, `X-Content-Type-Options: nosniff`, and `Cache-Control: no-store, private`, and returns a restricted-preview JSON response for unsupported Office formats without downloading raw bytes from R2.
+  - `GET /api/documents/:id/download` — Strictly enforces owner or `permission === "download"` (`authorizeDocument("download")`) and streams raw bytes from private R2 with `Content-Disposition: attachment` and `X-Content-Type-Options: nosniff`.
+  - `DELETE /api/documents/:id` — Enforces ownership (`authorizeDocument("owner")`) and soft-deletes the document (`status: "deleted"`, `deletedAt`), immediately blocking all subsequent access.
+- **Document Sharing & Immediate Revocation (`/api/documents/:id/shares`):**
+  - All endpoints strictly enforce `document.ownerId.equals(req.user._id)` on the server (`authorizeDocument("owner")`):
+  - `POST /api/documents/:id/shares` — Grants `"view"` or `"download"` access to an active, verified recipient (rejecting self-sharing, unverified/disabled recipients, duplicate active shares, and non-owners).
+  - `GET /api/documents/:id/shares` — Lists active share grants for the owned document.
+  - `PATCH /api/documents/:id/shares/:shareId` — Verifies `share.documentId.equals(document._id)` and active status before updating `"view"` / `"download"` permission.
+  - `DELETE /api/documents/:id/shares/:shareId` — Verifies `share.documentId.equals(document._id)` and immediately sets `status: "revoked"` and `revokedAt: new Date()`.
 - **Security Middleware & Health Check:**
+  - Central authorization engine ([permission.service.js](server/src/services/permission.service.js) & [authorizeDocument.js](server/src/middleware/authorizeDocument.js)) querying live MongoDB `User`, `Document`, and `Share` records on every protected request.
   - Dedicated `/api/auth/login` rate limiter (`express-rate-limit`) returning `429 RATE_LIMITED`.
   - Centralized `notFoundHandler` and `errorHandler` returning normalized JSON errors (`413` for `>10 MB`, `415` for unsupported/spoofed types, `503` for storage outages) without stack traces, DB URIs, filesystem paths, or secrets.
   - Security headers (`helmet`), strict origin-allowlisted credentialed CORS (`CLIENT_URL`), and `GET /api/health`.
 
 ### Pending Implementation
-- Email verification endpoints, document preview/download streaming endpoints, sharing & revocation routes, soft-delete routes, transactional hash-chained `audit.service.js`, admin routes, and the React `client/` application.
+- Email verification endpoints, transactional hash-chained `audit.service.js`, admin routes, and the React `client/` application.
 
 ---
 
@@ -85,11 +98,15 @@ trust-vault/
         │   └── storage.js              # Cloudflare R2 configuration & validation helpers
         ├── controllers/
         │   ├── auth.controller.js      # HTTP handlers for /api/auth/*
-        │   └── document.controller.js  # HTTP handlers for /api/documents/*
+        │   ├── document.controller.js  # HTTP handlers for /api/documents/* (upload, list, preview, download, delete)
+        │   ├── share.controller.js     # HTTP handlers for /api/documents/:id/shares/*
+        │   └── user.controller.js      # HTTP handlers for /api/users/search
         ├── middleware/
         │   ├── authenticate.js         # JWT + live MongoDB Session & User verification middleware
+        │   ├── authorizeDocument.js    # Route guard invoking authorizeDocumentAccess
         │   ├── errorHandler.js         # 404 handler and secret-safe centralized error middleware
-        │   └── rateLimit.js            # Login rate limiter (express-rate-limit)
+        │   ├── rateLimit.js            # Login rate limiter (express-rate-limit)
+        │   └── requireVerified.js      # Active + verified account guard for recipient search
         ├── models/
         │   ├── AuditEvent.js           # Append-only audit event schema
         │   ├── AuditHead.js            # Main audit chain head singleton schema
@@ -99,17 +116,23 @@ trust-vault/
         │   └── User.js                 # User account schema with hidden password/token hashes
         ├── routes/
         │   ├── auth.routes.js          # /api/auth routes
-        │   └── document.routes.js      # /api/documents routes (protected by authenticate)
+        │   ├── document.routes.js      # /api/documents routes (upload, listing, access, streaming, delete, nested shares)
+        │   ├── share.routes.js         # /api/documents/:id/shares owner-only routes
+        │   └── user.routes.js          # /api/users routes
         ├── services/
         │   ├── auth.service.js         # Registration, login, session creation, and logout logic
-        │   ├── document.service.js     # Private upload, compensating R2 rollback, owned & shared listing
-        │   └── storage.service.js      # Private Cloudflare R2 S3 client wrapper (no public ACLs or presigned URLs)
+        │   ├── document.service.js     # Private upload, compensating R2 rollback, listing, streaming, soft delete
+        │   ├── permission.service.js   # Central live-MongoDB authorizeDocumentAccess engine
+        │   ├── share.service.js        # Share creation, listing, permission update, and immediate revocation
+        │   ├── storage.service.js      # Private Cloudflare R2 S3 client & stream wrapper (no public ACLs or presigned URLs)
+        │   └── user.service.js         # Minimal verified-user search service
         ├── utils/
         │   ├── errors.js               # Operational AppError class hierarchy (400–503)
         │   ├── fileValidation.js       # Multer memory upload, extension/MIME/magic-byte & UTF-8 validation
         │   └── token.js                # JWT sign/verify, opaque token hashing, cookie option helpers
         └── tests/
             ├── auth.test.js            # Auth API, session revocation, rate limit, and error leak tests
+            ├── authorization.test.js   # G1–G4 security tests (IDOR, revocation, view/download, owner controls, search)
             ├── documents.test.js       # Upload, >10MB (413), spoofing (415), rollback, and isolation tests
             └── models.test.js          # Mongoose schema, index, and immutability unit tests
 ```
