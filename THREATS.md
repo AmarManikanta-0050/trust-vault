@@ -23,9 +23,9 @@ This document defines the threat model, trust boundaries, and core security guar
 
 | ID | Guarantee | Core Security Objective | Implementation Status |
 | :--- | :--- | :--- | :--- |
-| **G1** | **Unauthorized Access** | Block all unauthenticated or unauthorized access to API endpoints, metadata, and R2 blobs | Partial (Auth/Session/Rate-Limit/Error middleware active; Document/R2 endpoints pending) |
-| **G2** | **Immediate Revocation** | Ensure revoked sessions and share access take effect immediately with no stale access window | Partial (Session DB revocation active; Document Share revocation endpoints pending) |
-| **G3** | **Permission Enforcement** | Enforce exact granted roles and permission levels server-side on every action | Partial (Public registration role lock & `Share` schema active; Document permission middleware pending) |
+| **G1** | **Unauthorized Access** | Block all unauthenticated or unauthorized access to API endpoints, metadata, and R2 blobs | Partial (Auth, private R2 upload, file validation, and private default isolation active; Preview/download streaming pending) |
+| **G2** | **Immediate Revocation** | Ensure revoked sessions and share access take effect immediately with no stale access window | Partial (Session revocation & revoked-share filtering in `/api/documents/shared` active; Share revoke endpoints pending) |
+| **G3** | **Permission Enforcement** | Enforce exact granted roles and permission levels server-side on every action | Partial (Registration role lock & `/api/documents/shared` permission exposure active; Preview/download enforcement pending) |
 | **G4** | **Owner-Only Controls** | Restrict sharing, permission updates, revocation, and deletion strictly to document owners | Partial (`Document.ownerId` immutable schema active; Owner-check endpoints pending) |
 | **G5** | **Tamper-Evident Audit Trail** | Record security events in an append-only, tamper-detectable audit log | Partial (`AuditEvent` immutable schema & `AuditHead` schema active; Transactional `audit.service.js` pending) |
 
@@ -43,18 +43,23 @@ This document defines the threat model, trust boundaries, and core security guar
   - Account enumeration via differing error responses or timing on invalid login identifiers.
   - Disabled users (`accountStatus: "disabled"`) attempting to log in or call protected endpoints.
   - Accidental exposure of stack traces, `MONGODB_URI`, `JWT_ACCESS_SECRET`, `R2_SECRET_ACCESS_KEY`, or `passwordHash` in API responses or Git commits.
-  - Direct access attempts against Cloudflare R2 object keys/URLs or IDOR against unshared `documentId`s _(applicable once document routes are added)_.
+  - Direct access attempts against Cloudflare R2 object keys/URLs (guessing object paths, abusing `storageKey` leaks, or public bucket exposure) and unauthorized listing/access to unshared documents.
+  - Malicious file uploads: executables or binaries disguised with spoofed extensions/MIME headers, oversized (`>10 MB`) payloads, empty files, or path-traversal filenames.
 - **Code Mitigations:**
-  - [authenticate.js](server/src/middleware/authenticate.js): Rejects missing/malformed cookies (`401`), verifies HS256 JWT signature/expiry via [token.js](server/src/utils/token.js), and queries MongoDB for both an active, unexpired `Session` and an `active` `User` on every protected request.
+  - [authenticate.js](server/src/middleware/authenticate.js): Rejects missing/malformed cookies (`401`), verifies HS256 JWT signature/expiry via [token.js](server/src/utils/token.js), and queries MongoDB for both an active, unexpired `Session` and an `active` `User` on every protected request (including all `/api/documents` routes before `multer` runs).
   - [auth.service.js](server/src/services/auth.service.js) & [auth.controller.js](server/src/controllers/auth.controller.js): Uses `bcrypt` password hashing, performs dummy `bcrypt.compare` on missing accounts with uniform `"Invalid email or password"` error (`401`), blocks disabled accounts (`403`), and issues JWTs solely inside `HttpOnly`, `SameSite=Lax` cookies (`tv_access_token`).
+  - [storage.service.js](server/src/services/storage.service.js): Configures `@aws-sdk/client-s3` for private Cloudflare R2 (`PutObjectCommand` / `DeleteObjectCommand`), never sets public ACLs, never generates presigned URLs (`getSignedUrl` is never imported or used), and masks storage errors behind `503`.
+  - [fileValidation.js](server/src/utils/fileValidation.js): Enforces `10 MB` limit in `multer.memoryStorage()`, 12-extension allowlist, declared MIME allowlist, `file-type` magic-byte verification (plus strict UTF-8 / control-char validation for `.txt`), non-empty checks, and safe filename normalization.
+  - [document.service.js](server/src/services/document.service.js) & [Document.js](server/src/models/Document.js): Uses server-generated UUID `storageKey` (`docs/<ownerId>/<uuid>.<ext>`), computes SHA-256 `checksum`, strips `storageKey` from API DTOs and `toJSON`, isolates `GET /api/documents/owned` and `GET /api/documents/shared` to `req.user._id`, and executes compensating R2 deletion on DB save failure.
   - [rateLimit.js](server/src/middleware/rateLimit.js): Rate limits `POST /api/auth/login` (`429 RATE_LIMITED`).
   - [User.js](server/src/models/User.js) & [Session.js](server/src/models/Session.js): Mark `passwordHash`, `verificationTokenHash`, `verificationExpiresAt`, and `refreshTokenHash` as `select: false` and strip them in `toJSON`.
-  - [errorHandler.js](server/src/middleware/errorHandler.js), [environment.js](server/src/config/environment.js), [storage.js](server/src/config/storage.js), [app.js](server/src/app.js), and [.gitignore](.gitignore): Fail closed when `MONGODB_URI` or `JWT_ACCESS_SECRET` are missing, enforce strict origin-allowlisted CORS with `helmet()`, scrub stack traces and secrets from HTTP error payloads, and ignore `.env` / `.env.*` while tracking `server/.env.example`.
-  - _Pending implementation:_ Document authorization middleware and private Cloudflare R2 presigned/streamed file access.
+  - [errorHandler.js](server/src/middleware/errorHandler.js), [environment.js](server/src/config/environment.js), [storage.js](server/src/config/storage.js), [app.js](server/src/app.js), and [.gitignore](.gitignore): Fail closed when `MONGODB_URI` or `JWT_ACCESS_SECRET` are missing, enforce strict origin-allowlisted CORS with `helmet()`, normalize Multer `LIMIT_FILE_SIZE` (`413`), scrub stack traces and secrets from HTTP error payloads, and ignore `.env` / `.env.*` while tracking `server/.env.example`.
+  - _Pending implementation:_ Authenticated preview/download content streaming routes and document-level authorization middleware.
 - **Test Cases:**
   - [auth.test.js](server/src/tests/auth.test.js): Verifies missing/forged/orphan JWT rejection (`401`), disabled user rejection at login and `/api/auth/me` (`403`), uniform unknown-user failure (`401`), login rate limiting (`429`), zero stack/secret leakage in `500`/`400`/`404` responses, fail-closed startup/storage config checks, and `HttpOnly; SameSite=Lax` cookie attributes.
+  - [documents.test.js](server/src/tests/documents.test.js): Verifies unauthenticated `/api/documents` rejection (`401`), private R2 upload with UUID `storageKey` (no `ACL`, no `storageKey` leaked in response), `>10 MB` rejection (`413`), spoofed executable/PNG/ZIP/invalid-UTF-8 rejections (`415`), empty/dot-only/traversal filename rejections (`400`), compensating R2 `DeleteObjectCommand` rollback on MongoDB save failure, and private-by-default isolation between users.
   - [models.test.js](server/src/tests/models.test.js): Verifies hidden secret fields (`select: false` and `toJSON` stripping) and unique indexes on `User`.
-  - _Coverage gap:_ Tests currently use mocked Mongoose model queries (`vi.spyOn`) rather than a live MongoDB instance or live Cloudflare R2 bucket.
+  - _Coverage gap:_ Tests currently use mocked Mongoose model queries and a mocked `@aws-sdk/client-s3` client (`vi.fn()`) rather than a live MongoDB instance or live Cloudflare R2 bucket.
 
 ---
 
@@ -69,12 +74,13 @@ This document defines the threat model, trust boundaries, and core security guar
 - **Code Mitigations:**
   - [auth.service.js](server/src/services/auth.service.js) (`logoutSession`) & [auth.controller.js](server/src/controllers/auth.controller.js) (`logout`): Marks `Session.status = "revoked"` with `revokedAt` in MongoDB and clears the `tv_access_token` cookie.
   - [authenticate.js](server/src/middleware/authenticate.js): Checks live `Session` state (`status === "active"`, `revokedAt === null`, `expiresAt > now`, matching `userId`) in MongoDB on every protected request so JWTs cannot outlive DB revocation.
-  - [Share.js](server/src/models/Share.js): Defines `status: ["active", "revoked"]`, `revokedAt`, and a partial unique index for `{ documentId, recipientId }` where `status: "active"`.
-  - _Pending implementation:_ Document share revocation endpoints and live share-status check prior to serving metadata or R2 files.
+  - [Share.js](server/src/models/Share.js) & [document.service.js](server/src/services/document.service.js): Defines `status: ["active", "revoked"]`, `revokedAt`, and a partial unique index for `{ documentId, recipientId }` where `status: "active"`; `GET /api/documents/shared` queries only `status: "active"` shares pointing to `status: "active"` documents.
+  - _Pending implementation:_ Document share revocation endpoints and live share-status check prior to serving metadata or streaming R2 files.
 - **Test Cases:**
   - [auth.test.js](server/src/tests/auth.test.js): Verifies `POST /api/auth/logout` sets DB `Session.status = "revoked"` and replaying the exact captured cookie on `GET /api/auth/me` returns `401`; verifies expired DB `Session` returns `401` even with an unexpired JWT.
+  - [documents.test.js](server/src/tests/documents.test.js): Verifies revoked `Share` records and soft-deleted documents are excluded from `GET /api/documents/shared`.
   - [models.test.js](server/src/tests/models.test.js): Verifies `Share` revocation fields and partial unique active index definition.
-  - _Coverage gap:_ Document-level share revocation API tests are pending share/document route implementation.
+  - _Coverage gap:_ Document-level share revocation API mutation tests are pending share route implementation.
 
 ---
 
@@ -88,12 +94,14 @@ This document defines the threat model, trust boundaries, and core security guar
   - Parameter tampering (`role`, `permission`, `ownerId`) in share or document mutations.
 - **Code Mitigations:**
   - [auth.service.js](server/src/services/auth.service.js) (`registerUser`): Explicitly allowlists `{ fullName, username, email, password }` and hardcodes `accountRole: "user"`, `emailVerified: false`, and `accountStatus: "active"`, ignoring any client-supplied privilege fields.
+  - [document.service.js](server/src/services/document.service.js) (`listSharedDocuments`): Returns the server-stored `permission` (`"view"` or `"download"`) from active MongoDB `Share` records.
   - [User.js](server/src/models/User.js) & [Share.js](server/src/models/Share.js): Enforce strict Mongoose enums (`accountRole: ["user", "admin"]`, `permission: ["view", "download"]`).
-  - _Pending implementation:_ `authorizeDocumentAccess` service, `requireVerified` / `requireAdmin` / `authorizeDocument` middleware, and document/share routes.
+  - _Pending implementation:_ `authorizeDocumentAccess` service, `requireVerified` / `requireAdmin` / `authorizeDocument` middleware, and document preview/download routes.
 - **Test Cases:**
   - [auth.test.js](server/src/tests/auth.test.js): Verifies `POST /api/auth/register` with injected `accountRole: "admin"`, `emailVerified: true`, and `accountStatus: "disabled"` persists and returns `accountRole: "user"`, `emailVerified: false`, `accountStatus: "active"`.
+  - [documents.test.js](server/src/tests/documents.test.js): Verifies `GET /api/documents/shared` returns the recipient's active share `permission` (`"view"`).
   - [models.test.js](server/src/tests/models.test.js): Verifies `Share` rejects unrecognized permissions (`"admin"`).
-  - _Coverage gap:_ Document `view` vs. `download` endpoint authorization tests are pending document/share routes.
+  - _Coverage gap:_ Document `view` vs. `download` endpoint authorization tests are pending preview/download routes.
 
 ---
 
@@ -105,12 +113,13 @@ This document defines the threat model, trust boundaries, and core security guar
   - Non-owner recipient attempts to share another user's document, elevate permissions, revoke shares, or delete the document.
   - Client supplies or attempts to overwrite `document.ownerId` during creation or updates.
 - **Code Mitigations:**
-  - [Document.js](server/src/models/Document.js): Marks `ownerId` as `required: true, immutable: true` at the schema level so ownership cannot be mutated after creation.
+  - [Document.js](server/src/models/Document.js) & [document.service.js](server/src/services/document.service.js): Marks `ownerId` as `required: true, immutable: true` at the schema level and derives `ownerId` strictly from authenticated `req.user._id` on upload (never from `req.body`).
   - [Share.js](server/src/models/Share.js): Models explicit `ownerId`, `documentId`, and `recipientId` references and indexes `{ ownerId, documentId }`.
-  - _Pending implementation:_ Server-derived `ownerId = req.user._id` on upload and explicit `document.ownerId.equals(req.user._id)` ownership guard on share, revoke, permission update, and delete endpoints.
+  - _Pending implementation:_ Explicit `document.ownerId.equals(req.user._id)` ownership guard on share, revoke, permission update, and delete endpoints.
 - **Test Cases:**
+  - [documents.test.js](server/src/tests/documents.test.js): Verifies uploaded documents bind `ownerId` to the authenticated uploader (`req.user.id`) and `GET /api/documents/owned` isolates results to the owner.
   - [models.test.js](server/src/tests/models.test.js): Verifies `Document.schema.path("ownerId").options.immutable === true`.
-  - _Coverage gap:_ Non-owner HTTP `403` API integration tests are pending document/share routes.
+  - _Coverage gap:_ Non-owner HTTP `403` API integration tests are pending share/delete routes.
 
 ---
 
@@ -136,8 +145,8 @@ This document defines the threat model, trust boundaries, and core security guar
 
 | Guarantee | Primary Threat Focus | Code Location(s) | Test Suite(s) | Status |
 | :--- | :--- | :--- | :--- | :--- |
-| **G1** | Unauthenticated, disabled, brute-force, secret/stack leak | [authenticate.js](server/src/middleware/authenticate.js), [auth.service.js](server/src/services/auth.service.js), [rateLimit.js](server/src/middleware/rateLimit.js), [errorHandler.js](server/src/middleware/errorHandler.js), [token.js](server/src/utils/token.js) | [auth.test.js](server/src/tests/auth.test.js), [models.test.js](server/src/tests/models.test.js) | Auth active (15/15 passing); Document/R2 pending |
-| **G2** | Stale JWT replay after logout/revocation/expiry | [authenticate.js](server/src/middleware/authenticate.js), [auth.service.js](server/src/services/auth.service.js), [Session.js](server/src/models/Session.js), [Share.js](server/src/models/Share.js) | [auth.test.js](server/src/tests/auth.test.js), [models.test.js](server/src/tests/models.test.js) | Session revocation active; Share revocation pending |
-| **G3** | Registration admin escalation & invalid permissions | [auth.service.js](server/src/services/auth.service.js), [User.js](server/src/models/User.js), [Share.js](server/src/models/Share.js) | [auth.test.js](server/src/tests/auth.test.js), [models.test.js](server/src/tests/models.test.js) | Registration lock active; Document enforcement pending |
-| **G4** | Ownership mutation & non-owner controls | [Document.js](server/src/models/Document.js), [Share.js](server/src/models/Share.js) | [models.test.js](server/src/tests/models.test.js) | Schema immutability active; Owner guards pending |
+| **G1** | Unauthenticated, disabled, brute-force, spoofing, secret/storageKey leak | [authenticate.js](server/src/middleware/authenticate.js), [storage.service.js](server/src/services/storage.service.js), [fileValidation.js](server/src/utils/fileValidation.js), [document.service.js](server/src/services/document.service.js), [rateLimit.js](server/src/middleware/rateLimit.js), [errorHandler.js](server/src/middleware/errorHandler.js) | [auth.test.js](server/src/tests/auth.test.js), [documents.test.js](server/src/tests/documents.test.js), [models.test.js](server/src/tests/models.test.js) | Auth & private upload active (22/22 passing); Streaming pending |
+| **G2** | Stale JWT replay after logout/revocation & revoked-share filtering | [authenticate.js](server/src/middleware/authenticate.js), [auth.service.js](server/src/services/auth.service.js), [document.service.js](server/src/services/document.service.js), [Session.js](server/src/models/Session.js), [Share.js](server/src/models/Share.js) | [auth.test.js](server/src/tests/auth.test.js), [documents.test.js](server/src/tests/documents.test.js), [models.test.js](server/src/tests/models.test.js) | Session revocation & share filtering active; Share revoke API pending |
+| **G3** | Registration admin escalation, invalid permissions, share permission DTO | [auth.service.js](server/src/services/auth.service.js), [document.service.js](server/src/services/document.service.js), [User.js](server/src/models/User.js), [Share.js](server/src/models/Share.js) | [auth.test.js](server/src/tests/auth.test.js), [documents.test.js](server/src/tests/documents.test.js), [models.test.js](server/src/tests/models.test.js) | Registration lock & shared permission listing active; Access guards pending |
+| **G4** | Server-derived ownership, owner isolation & immutability | [Document.js](server/src/models/Document.js), [document.service.js](server/src/services/document.service.js), [Share.js](server/src/models/Share.js) | [documents.test.js](server/src/tests/documents.test.js), [models.test.js](server/src/tests/models.test.js) | Upload ownership & listing isolation active; Share/delete guards pending |
 | **G5** | Audit event mutation/deletion & chain head tracking | [AuditEvent.js](server/src/models/AuditEvent.js), [AuditHead.js](server/src/models/AuditHead.js) | [models.test.js](server/src/tests/models.test.js) | Schemas & mutation hooks active; Chain service pending |

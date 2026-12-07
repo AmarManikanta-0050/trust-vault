@@ -1,3 +1,4 @@
+import multer from "multer";
 import { getConfig } from "../config/environment.js";
 import { AppError, NotFoundError } from "../utils/errors.js";
 
@@ -12,6 +13,24 @@ function normalizeError(err) {
       code: err.code,
       message: err.message,
       isOperational: err.isOperational,
+    };
+  }
+
+  if (err instanceof multer.MulterError) {
+    if (err.code === "LIMIT_FILE_SIZE") {
+      return {
+        statusCode: 413,
+        code: "FILE_TOO_LARGE",
+        message: "Maximum upload size is 10 MB",
+        isOperational: true,
+      };
+    }
+
+    return {
+      statusCode: 400,
+      code: "BAD_REQUEST",
+      message: "Invalid file upload request",
+      isOperational: true,
     };
   }
 

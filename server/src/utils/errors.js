@@ -42,12 +42,36 @@ export class ConflictError extends AppError {
   }
 }
 
+export class PayloadTooLargeError extends AppError {
+  constructor(message = "Maximum upload size is 10 MB", code = "FILE_TOO_LARGE") {
+    super(message, 413, code, true);
+  }
+}
+
+export class UnsupportedMediaTypeError extends AppError {
+  constructor(
+    message = "This file type is not supported",
+    code = "UNSUPPORTED_FILE_TYPE"
+  ) {
+    super(message, 415, code, true);
+  }
+}
+
 export class TooManyRequestsError extends AppError {
   constructor(
     message = "Too many requests. Please try again later.",
     code = "RATE_LIMITED"
   ) {
     super(message, 429, code, true);
+  }
+}
+
+export class ServiceUnavailableError extends AppError {
+  constructor(
+    message = "Document service temporarily unavailable",
+    code = "SERVICE_UNAVAILABLE"
+  ) {
+    super(message, 503, code, true);
   }
 }
 

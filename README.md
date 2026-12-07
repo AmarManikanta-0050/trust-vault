@@ -15,9 +15,9 @@ TrustVault enables document owners to upload, share, and manage sensitive docume
 | Layer | Technology | Role |
 | :--- | :--- | :--- |
 | **Frontend** | React _(planned)_ | Authenticated UI for document upload, sharing, permission management, revocation, and audit log viewing |
-| **Backend API** | Node.js + Express (`server/`) | Authentication, database-backed session revocation, authorization (`G1`–`G4`), R2 storage integration, and audit recording (`G5`) |
+| **Backend API** | Node.js + Express (`server/`) | Authentication, database-backed session revocation, file validation, private Cloudflare R2 storage, document listing, authorization (`G1`–`G4`), and audit recording (`G5`) |
 | **Database** | MongoDB + Mongoose | `User`, `Session`, `Document`, `Share`, `AuditEvent`, and `AuditHead` collections |
-| **Object Storage** | Cloudflare R2 _(config ready)_ | Private document blob storage (never publicly exposed) |
+| **Object Storage** | Cloudflare R2 (`@aws-sdk/client-s3`) | Private document blob storage (`PutObjectCommand` / `DeleteObjectCommand`, no public ACLs, no presigned URLs) |
 
 ---
 
@@ -48,13 +48,17 @@ See [THREATS.md](THREATS.md) for threat scenarios, code mitigations, and test ev
   - `POST /api/auth/login` — Authenticates by email or username, rejects disabled accounts, creates an active `Session` record in MongoDB, and issues a short-lived signed JWT inside an `HttpOnly`, `SameSite=Lax` cookie (`tv_access_token`).
   - `POST /api/auth/logout` — Revokes the active `Session` in MongoDB (`status: "revoked"`, `revokedAt`) and clears the auth cookie.
   - `GET /api/auth/me` — Verifies JWT, active MongoDB `Session`, and active MongoDB `User` before returning sanitized user details.
+- **Private Document Upload & Listing (`/api/documents`, protected by `authenticate`):**
+  - `POST /api/documents` — Validates multipart uploads via `multer` memory storage (`10 MB` max), extension allowlist (`pdf`, `doc`, `docx`, `txt`, `xls`, `xlsx`, `ppt`, `pptx`, `png`, `jpg`, `jpeg`, `webp`), declared MIME type, `file-type` magic-byte signatures (plus strict UTF-8/control-char check for `.txt`), non-empty size, and safe normalized filenames. Generates backend UUID keys (`docs/<ownerId>/<uuid>.<ext>`), computes SHA-256 checksums, uploads to private Cloudflare R2 via `@aws-sdk/client-s3` (no public ACLs, no `getSignedUrl`), saves `Document` records (`status: "active"`), and performs compensating R2 deletion if the MongoDB write fails.
+  - `GET /api/documents/owned` — Lists active documents owned by the authenticated user while excluding internal `storageKey`.
+  - `GET /api/documents/shared` — Lists active documents shared with the authenticated user via active `Share` records, including `permission` (`"view"` or `"download"`) and excluding `storageKey`.
 - **Security Middleware & Health Check:**
   - Dedicated `/api/auth/login` rate limiter (`express-rate-limit`) returning `429 RATE_LIMITED`.
-  - Centralized `notFoundHandler` and `errorHandler` returning normalized JSON errors without stack traces, DB URIs, filesystem paths, or secrets.
+  - Centralized `notFoundHandler` and `errorHandler` returning normalized JSON errors (`413` for `>10 MB`, `415` for unsupported/spoofed types, `503` for storage outages) without stack traces, DB URIs, filesystem paths, or secrets.
   - Security headers (`helmet`), strict origin-allowlisted credentialed CORS (`CLIENT_URL`), and `GET /api/health`.
 
 ### Pending Implementation
-- Email verification endpoints, document upload/preview/download routes with Cloudflare R2 SDK, sharing & revocation routes, transactional hash-chained `audit.service.js`, admin routes, and the React `client/` application.
+- Email verification endpoints, document preview/download streaming endpoints, sharing & revocation routes, soft-delete routes, transactional hash-chained `audit.service.js`, admin routes, and the React `client/` application.
 
 ---
 
@@ -80,7 +84,8 @@ trust-vault/
         │   ├── environment.js          # Env parsing and fail-closed startup validation
         │   └── storage.js              # Cloudflare R2 configuration & validation helpers
         ├── controllers/
-        │   └── auth.controller.js      # HTTP handlers for /api/auth/*
+        │   ├── auth.controller.js      # HTTP handlers for /api/auth/*
+        │   └── document.controller.js  # HTTP handlers for /api/documents/*
         ├── middleware/
         │   ├── authenticate.js         # JWT + live MongoDB Session & User verification middleware
         │   ├── errorHandler.js         # 404 handler and secret-safe centralized error middleware
@@ -88,19 +93,24 @@ trust-vault/
         ├── models/
         │   ├── AuditEvent.js           # Append-only audit event schema
         │   ├── AuditHead.js            # Main audit chain head singleton schema
-        │   ├── Document.js             # Document metadata schema with immutable ownerId
+        │   ├── Document.js             # Document metadata schema with immutable ownerId & hidden storageKey in JSON
         │   ├── Session.js              # Revocable session schema
         │   ├── Share.js                # Document share ACL schema with partial unique active index
         │   └── User.js                 # User account schema with hidden password/token hashes
         ├── routes/
-        │   └── auth.routes.js          # /api/auth routes
+        │   ├── auth.routes.js          # /api/auth routes
+        │   └── document.routes.js      # /api/documents routes (protected by authenticate)
         ├── services/
-        │   └── auth.service.js         # Registration, login, session creation, and logout logic
+        │   ├── auth.service.js         # Registration, login, session creation, and logout logic
+        │   ├── document.service.js     # Private upload, compensating R2 rollback, owned & shared listing
+        │   └── storage.service.js      # Private Cloudflare R2 S3 client wrapper (no public ACLs or presigned URLs)
         ├── utils/
-        │   ├── errors.js               # Operational AppError class hierarchy
+        │   ├── errors.js               # Operational AppError class hierarchy (400–503)
+        │   ├── fileValidation.js       # Multer memory upload, extension/MIME/magic-byte & UTF-8 validation
         │   └── token.js                # JWT sign/verify, opaque token hashing, cookie option helpers
         └── tests/
             ├── auth.test.js            # Auth API, session revocation, rate limit, and error leak tests
+            ├── documents.test.js       # Upload, >10MB (413), spoofing (415), rollback, and isolation tests
             └── models.test.js          # Mongoose schema, index, and immutability unit tests
 ```
 

@@ -63,6 +63,7 @@ const documentSchema = new mongoose.Schema(
     timestamps: true,
     toJSON: {
       transform(_doc, ret) {
+        delete ret.storageKey;
         delete ret.__v;
         return ret;
       },

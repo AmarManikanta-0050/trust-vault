@@ -5,6 +5,7 @@ import helmet from "helmet";
 import { getConfig } from "./config/environment.js";
 import { errorHandler, notFoundHandler } from "./middleware/errorHandler.js";
 import { createAuthRouter } from "./routes/auth.routes.js";
+import { createDocumentRouter } from "./routes/document.routes.js";
 
 export function createApp(options = {}) {
   const app = express();
@@ -40,6 +41,14 @@ export function createApp(options = {}) {
   });
 
   app.use("/api/auth", createAuthRouter({ loginRateLimiter: options.loginRateLimiter }));
+  app.use(
+    "/api/documents",
+    createDocumentRouter({
+      documentService: options.documentService,
+      storageService: options.storageService,
+      s3Client: options.s3Client,
+    })
+  );
 
   app.use(notFoundHandler);
   app.use(errorHandler);
