@@ -10,32 +10,51 @@ TrustVault enables document owners to upload, share, and manage sensitive docume
 
 ---
 
-## Architecture & Planned Stack
+## Architecture & Stack
 
 | Layer | Technology | Role |
 | :--- | :--- | :--- |
-| **Frontend** | React | Authenticated UI for document upload, sharing, permission management, revocation, and audit log viewing |
-| **Backend API** | Node.js + Express | Authentication, authorization (`G1`–`G4`), presigned/mediated R2 access, and audit trail recording (`G5`) |
-| **Database** | MongoDB | User accounts, document metadata, permission/ACL records, revocation state, and hash-chained audit logs |
-| **Object Storage** | Cloudflare R2 | Private encrypted/access-controlled document blob storage (never publicly exposed) |
+| **Frontend** | React _(planned)_ | Authenticated UI for document upload, sharing, permission management, revocation, and audit log viewing |
+| **Backend API** | Node.js + Express (`server/`) | Authentication, database-backed session revocation, authorization (`G1`–`G4`), R2 storage integration, and audit recording (`G5`) |
+| **Database** | MongoDB + Mongoose | `User`, `Session`, `Document`, `Share`, `AuditEvent`, and `AuditHead` collections |
+| **Object Storage** | Cloudflare R2 _(config ready)_ | Private document blob storage (never publicly exposed) |
 
 ---
 
 ## Core Security Guarantees (G1–G5)
 
-See [THREATS.md](THREATS.md) for threat scenarios, mitigations, and verification tests for each guarantee:
+See [THREATS.md](THREATS.md) for threat scenarios, code mitigations, and test evidence for each guarantee:
 
 - **G1 — Unauthorized Access:** Prevent unauthenticated or unauthorized access to API routes, metadata, and R2 document objects.
-- **G2 — Immediate Revocation:** Revoked users or share grants lose document access immediately across subsequent requests.
-- **G3 — Permission Enforcement:** Enforce granular document permissions (e.g., view vs. download/edit) strictly on the server.
-- **G4 — Owner-Only Controls:** Restrict administrative and destructive actions (sharing, permission changes, revocation, deletion) exclusively to the document owner.
-- **G5 — Tamper-Evident Audit Trail:** Maintain an append-only, tamper-evident log of security-relevant document events.
+- **G2 — Immediate Revocation:** Revoked sessions and share grants lose access immediately on subsequent requests.
+- **G3 — Permission Enforcement:** Enforce granular document permissions (`view` vs. `download`) and account roles strictly on the server.
+- **G4 — Owner-Only Controls:** Restrict sharing, permission changes, revocation, and document deletion exclusively to verified owners.
+- **G5 — Tamper-Evident Audit Trail:** Maintain an append-only, hash-chained audit trail with sequence tracking (`AuditEvent` and `AuditHead`).
 
 ---
 
 ## Features
 
-- _Repository initialized with governance, threat model, and AI audit scaffolding. Application modules are not implemented yet._
+### Implemented (`server/`)
+- **MongoDB / Mongoose Data Models (PRD Section 7):**
+  - `User` (unique normalized email & username, `passwordHash` hidden via `select: false` and `toJSON`, `accountRole` enum `user`/`admin`, `accountStatus` enum `active`/`disabled`)
+  - `Session` (database-backed revocable sessions with hashed refresh tokens, expiration, and `revokedAt`)
+  - `Document` (immutable `ownerId`, private `storageKey`, metadata, and soft-delete status)
+  - `Share` (recipient `view`/`download` permissions, revocation status, partial unique index preventing duplicate active shares)
+  - `AuditEvent` (immutable append-only event schema with query-level update/delete rejection hooks and unique `eventId`/`sequence` indexes)
+  - `AuditHead` (singleton `main-audit-chain` head pointer tracking latest sequence and hash)
+- **Authentication & Session Management (`/api/auth`):**
+  - `POST /api/auth/register` — Validates input, enforces `bcrypt` password hashing, allows immediate login without email SMTP blocking, and prevents public registration from assigning `accountRole: "admin"`.
+  - `POST /api/auth/login` — Authenticates by email or username, rejects disabled accounts, creates an active `Session` record in MongoDB, and issues a short-lived signed JWT inside an `HttpOnly`, `SameSite=Lax` cookie (`tv_access_token`).
+  - `POST /api/auth/logout` — Revokes the active `Session` in MongoDB (`status: "revoked"`, `revokedAt`) and clears the auth cookie.
+  - `GET /api/auth/me` — Verifies JWT, active MongoDB `Session`, and active MongoDB `User` before returning sanitized user details.
+- **Security Middleware & Health Check:**
+  - Dedicated `/api/auth/login` rate limiter (`express-rate-limit`) returning `429 RATE_LIMITED`.
+  - Centralized `notFoundHandler` and `errorHandler` returning normalized JSON errors without stack traces, DB URIs, filesystem paths, or secrets.
+  - Security headers (`helmet`), strict origin-allowlisted credentialed CORS (`CLIENT_URL`), and `GET /api/health`.
+
+### Pending Implementation
+- Email verification endpoints, document upload/preview/download routes with Cloudflare R2 SDK, sharing & revocation routes, transactional hash-chained `audit.service.js`, admin routes, and the React `client/` application.
 
 ---
 
@@ -43,11 +62,46 @@ See [THREATS.md](THREATS.md) for threat scenarios, mitigations, and verification
 
 ```text
 trust-vault/
-├── AGENTS.md       # Permanent agent instructions & end-of-task documentation workflow
-├── README.md       # Project overview, features, folder structure, and setup guide
-├── THREATS.md      # Threat model and security guarantees (G1–G5)
-├── PROMPTS.md      # Dated log of AI prompts, generated output, flaws caught, fixes, and commits
-└── .gitignore      # Git exclusions (.env, .env.*, node_modules/, dist/, build/, .DS_Store)
+├── AGENTS.md                           # Permanent agent instructions & end-of-task documentation workflow
+├── PRD.md                              # Product Requirements Document
+├── README.md                           # Project overview, features, folder structure, and setup guide
+├── THREATS.md                          # Threat model and security guarantees (G1–G5)
+├── PROMPTS.md                          # Dated log of AI prompts, generated output, flaws caught, fixes, and commits
+├── .gitignore                          # Git exclusions (.env, .env.*, !.env.example, node_modules/, dist/, build/, .DS_Store)
+└── server/
+    ├── .env.example                    # Required backend environment variable template
+    ├── package.json                    # Backend dependencies and scripts
+    ├── package-lock.json
+    └── src/
+        ├── app.js                      # Express app factory (Helmet, CORS, JSON parser, cookies, routes, error handlers)
+        ├── server.js                   # Server entrypoint (config validation, MongoDB connection, graceful shutdown)
+        ├── config/
+        │   ├── database.js             # Mongoose connection / disconnection helpers
+        │   ├── environment.js          # Env parsing and fail-closed startup validation
+        │   └── storage.js              # Cloudflare R2 configuration & validation helpers
+        ├── controllers/
+        │   └── auth.controller.js      # HTTP handlers for /api/auth/*
+        ├── middleware/
+        │   ├── authenticate.js         # JWT + live MongoDB Session & User verification middleware
+        │   ├── errorHandler.js         # 404 handler and secret-safe centralized error middleware
+        │   └── rateLimit.js            # Login rate limiter (express-rate-limit)
+        ├── models/
+        │   ├── AuditEvent.js           # Append-only audit event schema
+        │   ├── AuditHead.js            # Main audit chain head singleton schema
+        │   ├── Document.js             # Document metadata schema with immutable ownerId
+        │   ├── Session.js              # Revocable session schema
+        │   ├── Share.js                # Document share ACL schema with partial unique active index
+        │   └── User.js                 # User account schema with hidden password/token hashes
+        ├── routes/
+        │   └── auth.routes.js          # /api/auth routes
+        ├── services/
+        │   └── auth.service.js         # Registration, login, session creation, and logout logic
+        ├── utils/
+        │   ├── errors.js               # Operational AppError class hierarchy
+        │   └── token.js                # JWT sign/verify, opaque token hashing, cookie option helpers
+        └── tests/
+            ├── auth.test.js            # Auth API, session revocation, rate limit, and error leak tests
+            └── models.test.js          # Mongoose schema, index, and immutability unit tests
 ```
 
 ---
@@ -55,17 +109,40 @@ trust-vault/
 ## Setup
 
 ### Prerequisites
-- **Node.js** (LTS) and **npm**
+- **Node.js** (v22+ LTS recommended) and **npm**
 - **MongoDB** (local instance or MongoDB Atlas URI)
-- **Cloudflare R2** bucket and S3-compatible API credentials
+- **Cloudflare R2** bucket and S3-compatible API credentials (for document storage features)
 
-### Environment & Installation
-> Application packages (`client/`, `server/`) have not been scaffolded yet. Once created, configure local `.env` files (never commit `.env` or `.env.*`) and install dependencies per workspace.
+### Environment Variables (`server/.env`)
+Copy `server/.env.example` to `server/.env` and set values (never commit `.env` or `.env.*`):
+
+- **Required at startup / deployment:**
+  - `PORT` (default `5000`)
+  - `MONGODB_URI`
+  - `JWT_ACCESS_SECRET`
+  - `CLIENT_URL`
+  - `R2_ACCOUNT_ID`
+  - `R2_ACCESS_KEY_ID`
+  - `R2_SECRET_ACCESS_KEY`
+  - `R2_BUCKET_NAME`
+  - `R2_ENDPOINT`
+- **Optional tuning variables:** `NODE_ENV`, `JWT_ACCESS_EXPIRES_IN`, `SESSION_TTL_DAYS`, `BCRYPT_SALT_ROUNDS`, `COOKIE_SECURE`, `LOGIN_RATE_LIMIT_WINDOW_MS`, `LOGIN_RATE_LIMIT_MAX`
+
+### Install, Run & Test
 
 ```bash
-# Clone the repository
-git clone https://github.com/AmarManikanta-0050/trust-vault.git
-cd trust-vault
+cd server
+npm install
+cp .env.example .env   # then fill in MONGODB_URI and JWT_ACCESS_SECRET
+
+# Run unit & API integration tests (uses mocked Mongoose models)
+npm test
+
+# Start development server (requires MongoDB + JWT_ACCESS_SECRET)
+npm run dev
+
+# Start production server
+npm start
 ```
 
 ---

@@ -1,6 +1,6 @@
 # TrustVault Threat Model & Security Guarantees
 
-This document defines the threat model, trust boundaries, and core security guarantees (**G1–G5**) for **TrustVault** (MERN + Cloudflare R2 secure document-sharing platform). As code and tests are added, every coding task must update the threat scenarios, code mitigations, and test cases below per [AGENTS.md](AGENTS.md).
+This document defines the threat model, trust boundaries, and core security guarantees (**G1–G5**) for **TrustVault** (MERN + Cloudflare R2 secure document-sharing platform). Per [AGENTS.md](AGENTS.md), threat scenarios, code mitigations, and test evidence below stay synchronized with implemented code.
 
 ---
 
@@ -8,14 +8,14 @@ This document defines the threat model, trust boundaries, and core security guar
 
 ### 1.1 Protected Assets
 - **Document Blobs (Cloudflare R2):** Stored files that must never be publicly accessible or downloadable without valid authorization.
-- **Document Metadata & ACLs (MongoDB):** Ownership records, share grants, permission levels, and revocation state.
-- **Authentication & Signing Secrets:** JWT/session secrets, password hashes, and Cloudflare R2 API credentials.
-- **Audit Log Chain (MongoDB):** Security event records and integrity hashes proving log continuity.
+- **Document Metadata & ACLs (MongoDB):** Ownership records (`Document`), share grants (`Share`), permission levels, and revocation state.
+- **Authentication & Signing Secrets:** Password hashes (`User.passwordHash`), refresh token hashes (`Session.refreshTokenHash`), JWT signing secret (`JWT_ACCESS_SECRET`), MongoDB URI (`MONGODB_URI`), and Cloudflare R2 API credentials (`R2_*`).
+- **Audit Log Chain (MongoDB):** Append-only `AuditEvent` records and `AuditHead` chain state.
 
 ### 1.2 Trust Boundaries
-- **Untrusted:** Browser client / React UI, incoming HTTP requests, query/body parameters, document filenames/uploads, and external callers.
-- **Trusted (Server-Enforced):** Express/Node API middleware and controllers, MongoDB access layer, and server-side Cloudflare R2 SDK calls.
-- **Security Principle:** Client UI controls are purely UX; **all** guarantees (`G1`–`G5`) must hold against direct HTTP requests bypassing the React frontend.
+- **Untrusted:** Browser client / React UI, incoming HTTP requests, cookies, query/body parameters, document filenames/uploads, and external callers.
+- **Trusted (Server-Enforced):** Express/Node API middleware and services (`server/src/`), MongoDB persistence layer, and server-side Cloudflare R2 configuration/SDK calls.
+- **Security Principle:** Client UI controls are purely UX; **all** guarantees (`G1`–`G5`) are enforced server-side and fail closed.
 
 ---
 
@@ -23,11 +23,11 @@ This document defines the threat model, trust boundaries, and core security guar
 
 | ID | Guarantee | Core Security Objective | Implementation Status |
 | :--- | :--- | :--- | :--- |
-| **G1** | **Unauthorized Access** | Block all unauthenticated or unauthorized access to API endpoints, metadata, and R2 blobs | Planned |
-| **G2** | **Immediate Revocation** | Ensure revoked access takes effect immediately with no stale access window | Planned |
-| **G3** | **Permission Enforcement** | Enforce exact granted permission levels server-side on every action | Planned |
-| **G4** | **Owner-Only Controls** | Restrict sharing, permission updates, revocation, and deletion strictly to document owners | Planned |
-| **G5** | **Tamper-Evident Audit Trail** | Record security events in an append-only, tamper-detectable audit log | Planned |
+| **G1** | **Unauthorized Access** | Block all unauthenticated or unauthorized access to API endpoints, metadata, and R2 blobs | Partial (Auth/Session/Rate-Limit/Error middleware active; Document/R2 endpoints pending) |
+| **G2** | **Immediate Revocation** | Ensure revoked sessions and share access take effect immediately with no stale access window | Partial (Session DB revocation active; Document Share revocation endpoints pending) |
+| **G3** | **Permission Enforcement** | Enforce exact granted roles and permission levels server-side on every action | Partial (Public registration role lock & `Share` schema active; Document permission middleware pending) |
+| **G4** | **Owner-Only Controls** | Restrict sharing, permission updates, revocation, and deletion strictly to document owners | Partial (`Document.ownerId` immutable schema active; Owner-check endpoints pending) |
+| **G5** | **Tamper-Evident Audit Trail** | Record security events in an append-only, tamper-detectable audit log | Partial (`AuditEvent` immutable schema & `AuditHead` schema active; Transactional `audit.service.js` pending) |
 
 ---
 
@@ -36,76 +36,99 @@ This document defines the threat model, trust boundaries, and core security guar
 ### G1 — Unauthorized Access
 
 - **Guarantee Statement:**  
-  No unauthenticated user or unauthorized principal may read document metadata, fetch document contents, obtain valid Cloudflare R2 download/upload access, or invoke protected API routes.
+  No unauthenticated user, disabled account, forged/expired session, or unauthorized principal may access protected API routes, read document metadata/contents, obtain Cloudflare R2 access, or extract secrets via error responses.
 - **Threat Scenarios:**
-  - Direct API requests without an authentication token or with an expired, forged, or malformed JWT/session.
-  - Direct access attempts against Cloudflare R2 object keys/URLs (guessing object paths or reusing leaked URLs).
-  - Insecure Direct Object Reference (IDOR): authenticated User B requesting User A's unshared `documentId`.
-  - Accidental exposure of R2 credentials, MongoDB URIs, or JWT secrets in client bundles, logs, or version control.
+  - Direct API requests without an auth cookie or with an expired, forged, or malformed JWT.
+  - Password brute-force / credential-stuffing attacks against `POST /api/auth/login`.
+  - Account enumeration via differing error responses or timing on invalid login identifiers.
+  - Disabled users (`accountStatus: "disabled"`) attempting to log in or call protected endpoints.
+  - Accidental exposure of stack traces, `MONGODB_URI`, `JWT_ACCESS_SECRET`, `R2_SECRET_ACCESS_KEY`, or `passwordHash` in API responses or Git commits.
+  - Direct access attempts against Cloudflare R2 object keys/URLs or IDOR against unshared `documentId`s _(applicable once document routes are added)_.
 - **Code Mitigations:**
-  - _Pending implementation:_ Authentication middleware on all protected routes; private R2 bucket (no public read access); backend authorization checks prior to streaming or issuing short-lived presigned R2 URLs; unpredictable R2 object keys; server-only `.env` secret handling.
+  - [authenticate.js](server/src/middleware/authenticate.js): Rejects missing/malformed cookies (`401`), verifies HS256 JWT signature/expiry via [token.js](server/src/utils/token.js), and queries MongoDB for both an active, unexpired `Session` and an `active` `User` on every protected request.
+  - [auth.service.js](server/src/services/auth.service.js) & [auth.controller.js](server/src/controllers/auth.controller.js): Uses `bcrypt` password hashing, performs dummy `bcrypt.compare` on missing accounts with uniform `"Invalid email or password"` error (`401`), blocks disabled accounts (`403`), and issues JWTs solely inside `HttpOnly`, `SameSite=Lax` cookies (`tv_access_token`).
+  - [rateLimit.js](server/src/middleware/rateLimit.js): Rate limits `POST /api/auth/login` (`429 RATE_LIMITED`).
+  - [User.js](server/src/models/User.js) & [Session.js](server/src/models/Session.js): Mark `passwordHash`, `verificationTokenHash`, `verificationExpiresAt`, and `refreshTokenHash` as `select: false` and strip them in `toJSON`.
+  - [errorHandler.js](server/src/middleware/errorHandler.js), [environment.js](server/src/config/environment.js), [storage.js](server/src/config/storage.js), [app.js](server/src/app.js), and [.gitignore](.gitignore): Fail closed when `MONGODB_URI` or `JWT_ACCESS_SECRET` are missing, enforce strict origin-allowlisted CORS with `helmet()`, scrub stack traces and secrets from HTTP error payloads, and ignore `.env` / `.env.*` while tracking `server/.env.example`.
+  - _Pending implementation:_ Document authorization middleware and private Cloudflare R2 presigned/streamed file access.
 - **Test Cases:**
-  - _Pending implementation:_ Unauthenticated requests return `401`; forged/expired tokens return `401`; unauthorized authenticated requests to unshared documents return `403`/`404`; direct anonymous R2 bucket/object fetch is denied.
+  - [auth.test.js](server/src/tests/auth.test.js): Verifies missing/forged/orphan JWT rejection (`401`), disabled user rejection at login and `/api/auth/me` (`403`), uniform unknown-user failure (`401`), login rate limiting (`429`), zero stack/secret leakage in `500`/`400`/`404` responses, fail-closed startup/storage config checks, and `HttpOnly; SameSite=Lax` cookie attributes.
+  - [models.test.js](server/src/tests/models.test.js): Verifies hidden secret fields (`select: false` and `toJSON` stripping) and unique indexes on `User`.
+  - _Coverage gap:_ Tests currently use mocked Mongoose model queries (`vi.spyOn`) rather than a live MongoDB instance or live Cloudflare R2 bucket.
 
 ---
 
 ### G2 — Immediate Revocation
 
 - **Guarantee Statement:**  
-  Once a document owner revokes a recipient's access or disables a share grant, all subsequent requests by that recipient to view, download, or act on the document fail immediately.
+  Once a session is logged out/revoked or a document owner revokes a recipient's share grant, all subsequent requests using that session or share fail immediately.
 - **Threat Scenarios:**
-  - Recipient continues accessing a document via cached JWT claims, stale client state, or an open browser tab after revocation.
-  - Recipient reuses a previously issued Cloudflare R2 presigned URL after the owner revokes access.
-  - Race condition between concurrent revocation and download requests.
+  - Attacker or stale client replays a previously captured JWT auth cookie after the user calls `POST /api/auth/logout`.
+  - Attacker continues calling protected routes after their `Session` expires or is marked `revoked` in MongoDB.
+  - Recipient continues accessing a document via cached JWT claims or old URLs after share revocation _(applicable once document/share routes are added)_.
 - **Code Mitigations:**
-  - _Pending implementation:_ Live MongoDB share/revocation state checked on every document read/download request (never trusting static token claims for document access); backend-proxied downloads or tightly bounded presigned URL strategy aligned with revocation checks; atomic revocation state updates.
+  - [auth.service.js](server/src/services/auth.service.js) (`logoutSession`) & [auth.controller.js](server/src/controllers/auth.controller.js) (`logout`): Marks `Session.status = "revoked"` with `revokedAt` in MongoDB and clears the `tv_access_token` cookie.
+  - [authenticate.js](server/src/middleware/authenticate.js): Checks live `Session` state (`status === "active"`, `revokedAt === null`, `expiresAt > now`, matching `userId`) in MongoDB on every protected request so JWTs cannot outlive DB revocation.
+  - [Share.js](server/src/models/Share.js): Defines `status: ["active", "revoked"]`, `revokedAt`, and a partial unique index for `{ documentId, recipientId }` where `status: "active"`.
+  - _Pending implementation:_ Document share revocation endpoints and live share-status check prior to serving metadata or R2 files.
 - **Test Cases:**
-  - _Pending implementation:_ Grant access -> verify access succeeds -> revoke access -> immediately retry read/download with same valid session and confirm `403` denial.
+  - [auth.test.js](server/src/tests/auth.test.js): Verifies `POST /api/auth/logout` sets DB `Session.status = "revoked"` and replaying the exact captured cookie on `GET /api/auth/me` returns `401`; verifies expired DB `Session` returns `401` even with an unexpired JWT.
+  - [models.test.js](server/src/tests/models.test.js): Verifies `Share` revocation fields and partial unique active index definition.
+  - _Coverage gap:_ Document-level share revocation API tests are pending share/document route implementation.
 
 ---
 
 ### G3 — Permission Enforcement
 
 - **Guarantee Statement:**  
-  Authenticated recipients may perform only the exact operations permitted by their active grant (e.g., `view`/`read` vs. `download` or `edit`), enforced strictly on the backend.
+  Authenticated principals may hold only server-assigned roles (`accountRole`) and perform only operations allowed by their active permission tier (`view` vs. `download` or owner access), enforced strictly on the backend.
 - **Threat Scenarios:**
-  - Vertical/horizontal privilege escalation where a `view`-only recipient invokes a `download`, `update`, or `share` API endpoint directly via `curl`/Postman.
-  - Bypassing disabled UI buttons in the React frontend to trigger restricted server mutations.
-  - Parameter tampering in request bodies (`role`, `permission`, `ownerId`) during share or document operations.
+  - Public registration mass-assignment attack passing `accountRole: "admin"`, `emailVerified: true`, or `accountStatus: "active"` in `POST /api/auth/register`.
+  - Vertical/horizontal privilege escalation where a `view`-only recipient calls a `download` or `share` API endpoint directly _(applicable once document/share routes are added)_.
+  - Parameter tampering (`role`, `permission`, `ownerId`) in share or document mutations.
 - **Code Mitigations:**
-  - _Pending implementation:_ Dedicated server-side authorization middleware checking `(userId, documentId, requiredPermission)` against MongoDB ACL records; explicit allowlisting of mutable request fields; fail-closed default when permission is missing or unrecognized.
+  - [auth.service.js](server/src/services/auth.service.js) (`registerUser`): Explicitly allowlists `{ fullName, username, email, password }` and hardcodes `accountRole: "user"`, `emailVerified: false`, and `accountStatus: "active"`, ignoring any client-supplied privilege fields.
+  - [User.js](server/src/models/User.js) & [Share.js](server/src/models/Share.js): Enforce strict Mongoose enums (`accountRole: ["user", "admin"]`, `permission: ["view", "download"]`).
+  - _Pending implementation:_ `authorizeDocumentAccess` service, `requireVerified` / `requireAdmin` / `authorizeDocument` middleware, and document/share routes.
 - **Test Cases:**
-  - _Pending implementation:_ Verify each permission tier allows only its permitted actions and rejects higher-privilege endpoints (`403`) when invoked directly via API tests.
+  - [auth.test.js](server/src/tests/auth.test.js): Verifies `POST /api/auth/register` with injected `accountRole: "admin"`, `emailVerified: true`, and `accountStatus: "disabled"` persists and returns `accountRole: "user"`, `emailVerified: false`, `accountStatus: "active"`.
+  - [models.test.js](server/src/tests/models.test.js): Verifies `Share` rejects unrecognized permissions (`"admin"`).
+  - _Coverage gap:_ Document `view` vs. `download` endpoint authorization tests are pending document/share routes.
 
 ---
 
 ### G4 — Owner-Only Controls
 
 - **Guarantee Statement:**  
-  Only the verified owner of a document may share it, modify recipient permissions, revoke access, view full share management controls, or delete the document and its Cloudflare R2 object.
+  Only the verified owner of a document may share it, modify recipient permissions, revoke access, or soft-delete the document and manage its Cloudflare R2 object lifecycle.
 - **Threat Scenarios:**
-  - Non-owner recipient (even with read/edit access) attempts to share the document with a third party, elevate their own permissions, or revoke another user.
-  - Non-owner invokes `DELETE /documents/:id` to destroy the owner's document or orphan/corrupt R2 storage.
-  - Ownership spoofing via client-supplied `ownerId` fields at upload or update time.
+  - Non-owner recipient attempts to share another user's document, elevate permissions, revoke shares, or delete the document.
+  - Client supplies or attempts to overwrite `document.ownerId` during creation or updates.
 - **Code Mitigations:**
-  - _Pending implementation:_ Server derives `ownerId` strictly from authenticated `req.user.id` on creation; owner-check guard verifying `document.ownerId.equals(req.user.id)` on all share, permission-change, revocation, and delete endpoints; coordinated MongoDB + R2 deletion handling.
+  - [Document.js](server/src/models/Document.js): Marks `ownerId` as `required: true, immutable: true` at the schema level so ownership cannot be mutated after creation.
+  - [Share.js](server/src/models/Share.js): Models explicit `ownerId`, `documentId`, and `recipientId` references and indexes `{ ownerId, documentId }`.
+  - _Pending implementation:_ Server-derived `ownerId = req.user._id` on upload and explicit `document.ownerId.equals(req.user._id)` ownership guard on share, revoke, permission update, and delete endpoints.
 - **Test Cases:**
-  - _Pending implementation:_ Non-owner attempts to share, modify permissions, revoke, or delete a document return `403` and leave MongoDB ACLs and R2 objects unchanged; owner operations succeed.
+  - [models.test.js](server/src/tests/models.test.js): Verifies `Document.schema.path("ownerId").options.immutable === true`.
+  - _Coverage gap:_ Non-owner HTTP `403` API integration tests are pending document/share routes.
 
 ---
 
 ### G5 — Tamper-Evident Audit Trail
 
 - **Guarantee Statement:**  
-  Every security-relevant action (uploads, views, downloads, failed access attempts, shares, permission changes, revocations, and deletions) is recorded in an append-only, tamper-evident audit log where retroactive modification, insertion, or deletion breaks cryptographic verification.
+  Every security-relevant action is recorded in an append-only, hash-chained audit trail (`AuditEvent` + `AuditHead`) where retroactive modification, insertion, or deletion is prevented at the API layer and detectable via cryptographic verification.
 - **Threat Scenarios:**
-  - Malicious actor or compromised privileged script deletes or alters MongoDB audit records to hide unauthorized access or exfiltration.
-  - Silent action execution where sensitive operations (e.g., failed download, permission escalation attempt, revocation) bypass audit logging.
-  - Audit log spoofing via forged timestamps, actor IDs, or non-deterministic payload serialization.
+  - Application query or admin endpoint attempts to edit or delete existing `AuditEvent` documents to cover unauthorized access.
+  - Sequence collisions or non-deterministic ordering across concurrent audit writes.
+  - Secret leakage (passwords, cookies, JWTs) inside `AuditEvent.metadata`.
 - **Code Mitigations:**
-  - _Pending implementation:_ Centralized audit logging service invoked on success and security-failure paths; canonical event serialization with SHA-256 hash chaining (`prevHash` -> `entryHash` with monotonic sequence/timestamp); verification endpoint/utility to validate entire chain integrity and report exact break points.
+  - [AuditEvent.js](server/src/models/AuditEvent.js): Marks all event fields `immutable: true`, defines unique indexes on `eventId` and `sequence`, defines `outcome: ["success", "failure", "denied"]`, allows `documentId` and `actorId` to be `null` for auth/denied events, and registers Mongoose pre-hooks blocking `updateOne`, `updateMany`, `findOneAndUpdate`, `replaceOne`, `deleteOne`, `deleteMany`, `findOneAndDelete`, and `findOneAndRemove`.
+  - [AuditHead.js](server/src/models/AuditHead.js): Models the singleton chain head (`_id: "main-audit-chain"`, `latestSequence`, `latestHash`, `updatedAt`).
+  - _Pending implementation:_ Canonical JSON SHA-256 hash chaining (`auditHash.js`), transactional `audit.service.js` wired into auth/document/share/admin actions, external checkpoints, and chain verification script/endpoints.
 - **Test Cases:**
-  - _Pending implementation:_ Verify audit entries are created for all key actions and denials; verify chain validation passes on unmodified logs; tamper with a stored entry's fields or delete a middle entry in DB test and confirm chain verification detects tampering.
+  - [models.test.js](server/src/tests/models.test.js): Verifies `AuditEvent` immutability flags, unique `eventId`/`sequence` indexes, nullable `documentId`/`actorId`, `AuditHead` `_id === "main-audit-chain"`, and rejection of `AuditEvent.updateOne` / `AuditEvent.deleteOne`.
+  - _Coverage gap:_ Hash-chain integrity, transaction rollback on audit failure, and tamper-detection tests are pending `audit.service.js`.
 
 ---
 
@@ -113,8 +136,8 @@ This document defines the threat model, trust boundaries, and core security guar
 
 | Guarantee | Primary Threat Focus | Code Location(s) | Test Suite(s) | Status |
 | :--- | :--- | :--- | :--- | :--- |
-| **G1** | Unauthenticated / unauthorized & direct R2 access | _TBD_ | _TBD_ | Planned |
-| **G2** | Post-revocation stale access & URL reuse | _TBD_ | _TBD_ | Planned |
-| **G3** | API privilege escalation & UI bypass | _TBD_ | _TBD_ | Planned |
-| **G4** | Non-owner share / permission / delete actions | _TBD_ | _TBD_ | Planned |
-| **G5** | Audit log tampering, deletion, or omission | _TBD_ | _TBD_ | Planned |
+| **G1** | Unauthenticated, disabled, brute-force, secret/stack leak | [authenticate.js](server/src/middleware/authenticate.js), [auth.service.js](server/src/services/auth.service.js), [rateLimit.js](server/src/middleware/rateLimit.js), [errorHandler.js](server/src/middleware/errorHandler.js), [token.js](server/src/utils/token.js) | [auth.test.js](server/src/tests/auth.test.js), [models.test.js](server/src/tests/models.test.js) | Auth active (15/15 passing); Document/R2 pending |
+| **G2** | Stale JWT replay after logout/revocation/expiry | [authenticate.js](server/src/middleware/authenticate.js), [auth.service.js](server/src/services/auth.service.js), [Session.js](server/src/models/Session.js), [Share.js](server/src/models/Share.js) | [auth.test.js](server/src/tests/auth.test.js), [models.test.js](server/src/tests/models.test.js) | Session revocation active; Share revocation pending |
+| **G3** | Registration admin escalation & invalid permissions | [auth.service.js](server/src/services/auth.service.js), [User.js](server/src/models/User.js), [Share.js](server/src/models/Share.js) | [auth.test.js](server/src/tests/auth.test.js), [models.test.js](server/src/tests/models.test.js) | Registration lock active; Document enforcement pending |
+| **G4** | Ownership mutation & non-owner controls | [Document.js](server/src/models/Document.js), [Share.js](server/src/models/Share.js) | [models.test.js](server/src/tests/models.test.js) | Schema immutability active; Owner guards pending |
+| **G5** | Audit event mutation/deletion & chain head tracking | [AuditEvent.js](server/src/models/AuditEvent.js), [AuditHead.js](server/src/models/AuditHead.js) | [models.test.js](server/src/tests/models.test.js) | Schemas & mutation hooks active; Chain service pending |
