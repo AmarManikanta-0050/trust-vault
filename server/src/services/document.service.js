@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { Document } from "../models/Document.js";
 import { Share } from "../models/Share.js";
+import { User } from "../models/User.js";
 import { NotFoundError, UnauthorizedError } from "../utils/errors.js";
 import { validateUploadedFile } from "../utils/fileValidation.js";
 import { recordAuditEvent, runWithAuditTransaction } from "./audit.service.js";
@@ -140,14 +141,45 @@ export function createDocumentService(options = {}) {
         })
         .sort({ updatedAt: -1 });
 
-      return shares
-        .filter((share) => share.documentId && share.documentId.status === "active")
-        .map((share) => ({
-          ...sanitizeDocument(share.documentId),
+      const activeShares = shares.filter(
+        (share) => share.documentId && share.documentId.status === "active"
+      );
+
+      const ownerIds = [
+        ...new Set(
+          activeShares
+            .map((share) => share.documentId.ownerId?.toString())
+            .filter(Boolean)
+        ),
+      ];
+
+      const ownerRecords = await Promise.all(
+        ownerIds.map((id) => User.findById(id))
+      );
+      const ownerMap = new Map(
+        ownerRecords
+          .filter(Boolean)
+          .map((owner) => [
+            owner._id.toString(),
+            {
+              _id: owner._id.toString(),
+              fullName: owner.fullName,
+              username: owner.username,
+              email: owner.email,
+            },
+          ])
+      );
+
+      return activeShares.map((share) => {
+        const sanitized = sanitizeDocument(share.documentId);
+        return {
+          ...sanitized,
+          owner: ownerMap.get(sanitized.ownerId) || null,
           shareId: share._id.toString(),
           permission: share.permission,
           sharedAt: share.createdAt,
-        }));
+        };
+      });
     },
 
     async getPreviewStream({ document }) {

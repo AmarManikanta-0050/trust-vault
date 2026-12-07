@@ -14,7 +14,7 @@ TrustVault enables document owners to upload, share, and manage sensitive docume
 
 | Layer | Technology | Role |
 | :--- | :--- | :--- |
-| **Frontend** | React _(planned)_ | Authenticated UI for document upload, sharing, permission management, revocation, and audit log viewing |
+| **Frontend** | React + Vite + Tailwind CSS (`client/`) | Enterprise SaaS UI (Landing, Auth, Dashboard, My Documents, Shared With Me, Audit Trail, Admin Console) with Axios (`withCredentials: true`) |
 | **Backend API** | Node.js + Express (`server/`) | Authentication, session revocation, central authorization (`G1`–`G4`), file validation, private R2 streaming, document sharing/revocation, and audit recording (`G5`) |
 | **Database** | MongoDB + Mongoose | `User`, `Session`, `Document`, `Share`, `AuditEvent`, and `AuditHead` collections |
 | **Object Storage** | Cloudflare R2 (`@aws-sdk/client-s3`) | Private document blob storage and Express-proxied streaming (`PutObjectCommand` / `GetObjectCommand` / `DeleteObjectCommand`, no public ACLs or presigned URLs) |
@@ -64,14 +64,34 @@ See [THREATS.md](THREATS.md) for threat scenarios, code mitigations, and test ev
   - `GET /api/documents/:id/shares` — Lists active share grants for the owned document.
   - `PATCH /api/documents/:id/shares/:shareId` — Verifies `share.documentId.equals(document._id)` and active status before updating `"view"` / `"download"` permission.
   - `DELETE /api/documents/:id/shares/:shareId` — Verifies `share.documentId.equals(document._id)` and immediately sets `status: "revoked"` and `revokedAt: new Date()`.
+- **Tamper-Evident Audit Trail (`/api/audit`, append-only):**
+  - Canonical JSON SHA-256 hash chaining (`H(n) = SHA256(H(n-1) + canonicalEvent)`) starting from a fixed genesis hash (`0` × 64) via [auditHash.js](server/src/utils/auditHash.js), stripping sensitive metadata keys (`password`, `token`, `cookie`, `jwt`, `secret`).
+  - Atomic `AuditEvent` + `AuditHead` (`_id: "main-audit-chain"`) writes via MongoDB transactions (with serialized fallback for standalone/mocked runs) across registration, login, failed login, logout, upload, share, permission change, preview, download, revoke, soft delete, denied access attempts, and admin actions.
+  - `GET /api/audit/my-documents` — Paginated, filterable (`action`, `outcome`, `documentId`) audit trail for documents owned by the authenticated user.
+  - `GET /api/audit/documents/:id` — Enforces `document.ownerId.equals(req.user._id)` before returning that document's audit history.
+  - Zero `PUT`, `PATCH`, or `DELETE` audit endpoints exist anywhere in the API.
+- **Administrative Controls (`/api/admin`, protected by `authenticate` + `requireAdmin`):**
+  - `GET /api/admin/users` and `PATCH /api/admin/users/:id/status` — Lists users and enables/disables accounts, automatically revoking all active `Session` records when disabling an account.
+  - `GET /api/admin/audit` and `GET /api/admin/audit/verify` — Global security audit view and full chain integrity verifier returning `{ valid, totalEvents, brokenAtSequence }`.
+  - `POST /api/admin/documents/:id/share`, `/revoke`, and `/delete` — Exceptional administrative controls requiring a non-empty `reason` string (`400` if missing) and recording an audited admin event; administrators receive no automatic access to document content (`/preview` or `/download`).
+  - **Admin Seeding CLI (`npm run seed:admin`):** [seedAdmin.js](server/src/scripts/seedAdmin.js) provisions or promotes an admin account safely from `ADMIN_EMAIL`, `ADMIN_USERNAME`, and `ADMIN_PASSWORD`.
 - **Security Middleware & Health Check:**
   - Central authorization engine ([permission.service.js](server/src/services/permission.service.js) & [authorizeDocument.js](server/src/middleware/authorizeDocument.js)) querying live MongoDB `User`, `Document`, and `Share` records on every protected request.
   - Dedicated `/api/auth/login` rate limiter (`express-rate-limit`) returning `429 RATE_LIMITED`.
   - Centralized `notFoundHandler` and `errorHandler` returning normalized JSON errors (`413` for `>10 MB`, `415` for unsupported/spoofed types, `503` for storage outages) without stack traces, DB URIs, filesystem paths, or secrets.
   - Security headers (`helmet`), strict origin-allowlisted credentialed CORS (`CLIENT_URL`), and `GET /api/health`.
 
+- **Frontend Application (`client/`, React + Vite + Tailwind CSS):**
+  - **Public Pages:** Landing page showcasing `G1`–`G5` guarantees, Register page (`POST /api/auth/register`), and Login page (`POST /api/auth/login`) with clean, secret-safe error feedback.
+  - **Dashboard & Navigation Layout:** Responsive desktop sidebar and mobile drawer (`DashboardLayout`), summary counts (owned docs, shared with me, recent uploads, recent audit activity), and conditional Admin Console link (`user.accountRole === "admin"`).
+  - **My Documents Page:** Drag-and-drop/file upload dropzone (validating the 12-extension allowlist and `10 MB` cap), active document list, inline `PreviewModal` (rendering PDFs, images, and safe escaped text via `/api/documents/:id/preview` and showing a restricted notice for Office formats), Download button, Soft-Delete button, and `ShareModal` (verified user search, `view`/`download` grant, inline permission toggle, and immediate revoke).
+  - **Shared With Me Page:** Lists shared documents with owner details (`owner` populated by `GET /api/documents/shared`), `View Only` / `Can Download` badges, inline Preview for all recipients, disabled Download state for `view`-only grants, and graceful handling of backend `403` errors.
+  - **Audit Trail Page:** Filterable (`action`, `outcome`, `documentId`) paginated owner audit history displaying sequence numbers, timestamps, actors, and SHA-256 hashes.
+  - **Admin Console Page:** Visible when `user.accountRole === "admin"`; includes user management (`Activate`/`Disable`), global security audit log, one-click `Verify Audit Chain Integrity` button (`/api/admin/audit/verify`), and reasoned exceptional `share`/`revoke`/`delete` controls with zero preview/download buttons.
+  - **API & Deployment Config:** Axios client (`withCredentials: true`, `baseURL: import.meta.env.VITE_API_BASE_URL || "/api"`), Vite dev proxy forwarding `/api` to `http://localhost:5000`, and `client/vercel.json` SPA routing rewrite.
+
 ### Pending Implementation
-- Email verification endpoints, transactional hash-chained `audit.service.js`, admin routes, and the React `client/` application.
+- Email verification endpoints and external R2 checkpoint storage/signing keys (`PRD Section 12.6`).
 
 ---
 
@@ -85,6 +105,40 @@ trust-vault/
 ├── THREATS.md                          # Threat model and security guarantees (G1–G5)
 ├── PROMPTS.md                          # Dated log of AI prompts, generated output, flaws caught, fixes, and commits
 ├── .gitignore                          # Git exclusions (.env, .env.*, !.env.example, node_modules/, dist/, build/, .DS_Store)
+├── client/
+│   ├── .env.example                    # Frontend API base URL template (VITE_API_BASE_URL)
+│   ├── index.html
+│   ├── package.json
+│   ├── package-lock.json
+│   ├── postcss.config.js
+│   ├── tailwind.config.js
+│   ├── vercel.json                     # Vercel SPA rewrite rule
+│   ├── vite.config.js                  # Vite dev server + /api -> http://localhost:5000 proxy
+│   └── src/
+│       ├── App.jsx                     # React Router routes & protected/admin guards
+│       ├── index.css                   # Tailwind CSS entrypoint
+│       ├── main.jsx
+│       ├── components/
+│       │   ├── PreviewModal.jsx        # Inline PDF/image/text blob preview + restricted Office notice
+│       │   ├── ProtectedRoute.jsx      # Auth & admin route guard
+│       │   └── ShareModal.jsx          # User search, share grant, permission change, immediate revoke
+│       ├── context/
+│       │   └── AuthContext.jsx         # Session auth context (/auth/me, login, register, logout)
+│       ├── layouts/
+│       │   └── DashboardLayout.jsx     # Responsive sidebar & mobile navigation layout
+│       ├── pages/
+│       │   ├── AdminConsolePage.jsx    # Admin user controls, global audit, verify chain, reasoned actions
+│       │   ├── AuditTrailPage.jsx      # Owner filterable & paginated audit history
+│       │   ├── DashboardPage.jsx       # Vault summary stats & recent activity
+│       │   ├── LandingPage.jsx         # Public overview & G1–G5 security highlights
+│       │   ├── LoginPage.jsx           # Login form
+│       │   ├── MyDocumentsPage.jsx     # Dropzone upload, owned list, preview, download, share, delete
+│       │   ├── RegisterPage.jsx        # Registration form
+│       │   └── SharedWithMePage.jsx    # Shared documents with owner info, badges & download gating
+│       ├── services/
+│       │   └── api.js                  # Axios client (withCredentials: true) & typed API helpers
+│       └── utils/
+│           └── formatters.js           # Client file validation, byte/date formatters, hash truncation
 └── server/
     ├── .env.example                    # Required backend environment variable template
     ├── package.json                    # Backend dependencies and scripts
@@ -97,6 +151,8 @@ trust-vault/
         │   ├── environment.js          # Env parsing and fail-closed startup validation
         │   └── storage.js              # Cloudflare R2 configuration & validation helpers
         ├── controllers/
+        │   ├── admin.controller.js     # HTTP handlers for /api/admin/*
+        │   ├── audit.controller.js     # HTTP handlers for /api/audit/*
         │   ├── auth.controller.js      # HTTP handlers for /api/auth/*
         │   ├── document.controller.js  # HTTP handlers for /api/documents/* (upload, list, preview, download, delete)
         │   ├── share.controller.js     # HTTP handlers for /api/documents/:id/shares/*
@@ -106,7 +162,8 @@ trust-vault/
         │   ├── authorizeDocument.js    # Route guard invoking authorizeDocumentAccess
         │   ├── errorHandler.js         # 404 handler and secret-safe centralized error middleware
         │   ├── rateLimit.js            # Login rate limiter (express-rate-limit)
-        │   └── requireVerified.js      # Active + verified account guard for recipient search
+        │   ├── requireAdmin.js         # Administrator role guard with audited denial
+        │   └── requireVerified.js      # Active + verified account guard for recipient search & owner audit
         ├── models/
         │   ├── AuditEvent.js           # Append-only audit event schema
         │   ├── AuditHead.js            # Main audit chain head singleton schema
@@ -115,11 +172,17 @@ trust-vault/
         │   ├── Share.js                # Document share ACL schema with partial unique active index
         │   └── User.js                 # User account schema with hidden password/token hashes
         ├── routes/
+        │   ├── admin.routes.js         # /api/admin routes (users, global audit, verify, reasoned doc actions)
+        │   ├── audit.routes.js         # /api/audit read-only owner audit routes
         │   ├── auth.routes.js          # /api/auth routes
         │   ├── document.routes.js      # /api/documents routes (upload, listing, access, streaming, delete, nested shares)
         │   ├── share.routes.js         # /api/documents/:id/shares owner-only routes
         │   └── user.routes.js          # /api/users routes
+        ├── scripts/
+        │   └── seedAdmin.js            # CLI/npm script (npm run seed:admin) to create or promote admin accounts
         ├── services/
+        │   ├── admin.service.js        # Admin user status management & reasoned exceptional document controls
+        │   ├── audit.service.js        # Atomic hash-chained AuditEvent/AuditHead persistence & chain verification
         │   ├── auth.service.js         # Registration, login, session creation, and logout logic
         │   ├── document.service.js     # Private upload, compensating R2 rollback, listing, streaming, soft delete
         │   ├── permission.service.js   # Central live-MongoDB authorizeDocumentAccess engine
@@ -127,13 +190,16 @@ trust-vault/
         │   ├── storage.service.js      # Private Cloudflare R2 S3 client & stream wrapper (no public ACLs or presigned URLs)
         │   └── user.service.js         # Minimal verified-user search service
         ├── utils/
+        │   ├── auditHash.js            # Deterministic canonical JSON serialization & SHA-256 chain hashing
         │   ├── errors.js               # Operational AppError class hierarchy (400–503)
         │   ├── fileValidation.js       # Multer memory upload, extension/MIME/magic-byte & UTF-8 validation
         │   └── token.js                # JWT sign/verify, opaque token hashing, cookie option helpers
         └── tests/
+            ├── audit.test.js           # G5 hash chain, audit logging, admin controls, tamper detection & seed tests
             ├── auth.test.js            # Auth API, session revocation, rate limit, and error leak tests
             ├── authorization.test.js   # G1–G4 security tests (IDOR, revocation, view/download, owner controls, search)
             ├── documents.test.js       # Upload, >10MB (413), spoofing (415), rollback, and isolation tests
+            ├── e2eScenario.test.js     # Complete 3-user PRD 17.9 scenario (Alice, Bob, Charlie + Admin verify)
             └── models.test.js          # Mongoose schema, index, and immutability unit tests
 ```
 
@@ -159,24 +225,34 @@ Copy `server/.env.example` to `server/.env` and set values (never commit `.env` 
   - `R2_SECRET_ACCESS_KEY`
   - `R2_BUCKET_NAME`
   - `R2_ENDPOINT`
-- **Optional tuning variables:** `NODE_ENV`, `JWT_ACCESS_EXPIRES_IN`, `SESSION_TTL_DAYS`, `BCRYPT_SALT_ROUNDS`, `COOKIE_SECURE`, `LOGIN_RATE_LIMIT_WINDOW_MS`, `LOGIN_RATE_LIMIT_MAX`
+- **Optional tuning & admin seeding variables:** `NODE_ENV`, `JWT_ACCESS_EXPIRES_IN`, `SESSION_TTL_DAYS`, `BCRYPT_SALT_ROUNDS`, `COOKIE_SECURE`, `LOGIN_RATE_LIMIT_WINDOW_MS`, `LOGIN_RATE_LIMIT_MAX`, `ADMIN_EMAIL`, `ADMIN_USERNAME`, `ADMIN_PASSWORD`, `ADMIN_FULL_NAME`
 
-### Install, Run & Test
+### Install, Run & Test (`server/` and `client/`)
 
 ```bash
+# 1. Backend
 cd server
 npm install
-cp .env.example .env   # then fill in MONGODB_URI and JWT_ACCESS_SECRET
+cp .env.example .env   # then fill in MONGODB_URI, JWT_ACCESS_SECRET, and R2_* variables
 
-# Run unit & API integration tests (uses mocked Mongoose models)
+# Run backend unit, integration & E2E security tests (uses mocked Mongoose/S3)
 npm test
 
-# Start development server (requires MongoDB + JWT_ACCESS_SECRET)
+# Provision or promote an administrator account (requires ADMIN_EMAIL, ADMIN_USERNAME, ADMIN_PASSWORD)
+npm run seed:admin
+
+# Start backend dev server (http://localhost:5000)
 npm run dev
 
-# Start production server
-npm start
+# 2. Frontend (in a separate terminal)
+cd client
+npm install
+npm run dev            # http://localhost:5173 (proxies /api -> http://localhost:5000)
+npm run build          # production bundle in client/dist/
 ```
+
+### Frontend Environment Variables (`client/.env`)
+- `VITE_API_BASE_URL` (optional; defaults to `/api` for Vite proxy or same-origin deployment). Never place secrets in `VITE_*` variables.
 
 ---
 

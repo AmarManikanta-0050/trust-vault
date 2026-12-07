@@ -1,0 +1,102 @@
+import axios from "axios";
+
+export const api = axios.create({
+  baseURL: import.meta.env.VITE_API_BASE_URL || "/api",
+  withCredentials: true,
+});
+
+export function getApiErrorMessage(err, fallback = "Something went wrong") {
+  if (err?.response?.data?.message) {
+    return err.response.data.message;
+  }
+  if (err?.message && !err.message.toLowerCase().includes("network")) {
+    return err.message;
+  }
+  if (err?.code === "ERR_NETWORK") {
+    return "Unable to reach the server. Please try again.";
+  }
+  return fallback;
+}
+
+export async function parseBlobError(err, fallback = "Unable to access document") {
+  const data = err?.response?.data;
+  if (data instanceof Blob && data.type?.includes("application/json")) {
+    try {
+      const text = await data.text();
+      const parsed = JSON.parse(text);
+      if (parsed?.message) {
+        return parsed.message;
+      }
+    } catch {
+      return fallback;
+    }
+  }
+  return getApiErrorMessage(err, fallback);
+}
+
+export const authApi = {
+  register: (payload) => api.post("/auth/register", payload).then((r) => r.data),
+  login: (payload) => api.post("/auth/login", payload).then((r) => r.data),
+  logout: () => api.post("/auth/logout").then((r) => r.data),
+  me: () => api.get("/auth/me").then((r) => r.data),
+};
+
+export const userApi = {
+  search: (q) => api.get("/users/search", { params: { q } }).then((r) => r.data),
+};
+
+export const documentApi = {
+  upload: (file) => {
+    const formData = new FormData();
+    formData.append("file", file);
+    return api
+      .post("/documents", formData, {
+        headers: { "Content-Type": "multipart/form-data" },
+      })
+      .then((r) => r.data);
+  },
+  listOwned: () => api.get("/documents/owned").then((r) => r.data),
+  listShared: () => api.get("/documents/shared").then((r) => r.data),
+  getById: (id) => api.get(`/documents/${id}`).then((r) => r.data),
+  previewBlob: (id) =>
+    api.get(`/documents/${id}/preview`, { responseType: "blob" }),
+  downloadBlob: (id) =>
+    api.get(`/documents/${id}/download`, { responseType: "blob" }),
+  softDelete: (id) => api.delete(`/documents/${id}`).then((r) => r.data),
+};
+
+export const shareApi = {
+  list: (docId) => api.get(`/documents/${docId}/shares`).then((r) => r.data),
+  create: (docId, payload) =>
+    api.post(`/documents/${docId}/shares`, payload).then((r) => r.data),
+  updatePermission: (docId, shareId, permission) =>
+    api
+      .patch(`/documents/${docId}/shares/${shareId}`, { permission })
+      .then((r) => r.data),
+  revoke: (docId, shareId) =>
+    api.delete(`/documents/${docId}/shares/${shareId}`).then((r) => r.data),
+};
+
+export const auditApi = {
+  myDocuments: (params) =>
+    api.get("/audit/my-documents", { params }).then((r) => r.data),
+  forDocument: (docId, params) =>
+    api.get(`/audit/documents/${docId}`, { params }).then((r) => r.data),
+};
+
+export const adminApi = {
+  listUsers: (params) =>
+    api.get("/admin/users", { params }).then((r) => r.data),
+  updateUserStatus: (userId, payload) =>
+    api.patch(`/admin/users/${userId}/status`, payload).then((r) => r.data),
+  listAudit: (params) =>
+    api.get("/admin/audit", { params }).then((r) => r.data),
+  verifyAuditChain: () =>
+    api.get("/admin/audit/verify").then((r) => r.data),
+  shareDocument: (docId, payload) =>
+    api.post(`/admin/documents/${docId}/share`, payload).then((r) => r.data),
+  revokeDocumentShare: (docId, payload) =>
+    api.post(`/admin/documents/${docId}/revoke`, payload).then((r) => r.data),
+  deleteDocument: (docId, payload) =>
+    api.post(`/admin/documents/${docId}/delete`, payload).then((r) => r.data),
+};
