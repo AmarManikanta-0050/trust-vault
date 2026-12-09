@@ -195,4 +195,13 @@ This file records every AI-assisted task completed in the TrustVault repository.
 - **What Was Generated:** Updated `client/src/index.css` (`.tv-grid-bg` geometric dark grid + emerald radial atmosphere, `.tv-card` top-center emerald rim hairline & subtle inner glow, `.tv-btn-primary` luminous gradient CTA); added shared `getFileAccentClass` helper in `client/src/utils/formatters.js`; updated `client/src/layouts/DashboardLayout.jsx` (`TRUSTVAULT` wordmark, glowing active pill, circular avatar user card, status-dot email pill, rose-outlined `Sign Out`), `client/src/pages/{DashboardPage.jsx,MyDocumentsPage.jsx,SharedWithMePage.jsx,AdminConsolePage.jsx,LandingPage.jsx,LoginPage.jsx,RegisterPage.jsx}`, and `client/src/components/{ProtectedRoute.jsx,PreviewModal.jsx,ShareModal.jsx}`; updated `README.md` and `PROMPTS.md` per `AGENTS.md`.
 - **Flaws Caught:** None observed.
 - **How It Was Fixed:** Consolidated the grid backdrop, card rim-glow pseudo-elements, primary button styling, and file-type accent colors into shared `index.css` and `formatters.js` helpers without changing routes, auth logic, or API integrations, verified `npm run build` inside `client/`, committed, and pushed to `origin/main`.
+- **Commit:** `1b61965`
+
+
+## 2026-12-09 — Match Reference Shield Logo & Space Grotesk TRUSTVAULT Typography
+
+- **What Was Asked:** Use the exact open-corner checkmark shield emblem and geometric `TRUSTVAULT` display typography from the uploaded reference UI across the project.
+- **What Was Generated:** Created reusable `client/src/components/TrustVaultLogo.jsx` (custom SVG shield with top-right checkmark breakaway + emerald-teal gradient glow using React `useId()` and wide-tracked `Space Grotesk` bold `TRUST` + medium gradient `VAULT` wordmark); loaded `Space Grotesk` in `client/index.html` with matching SVG favicon and added `fontFamily.display` in `client/tailwind.config.js` plus `h1 { @apply font-display; }` in `client/src/index.css`; integrated `<TrustVaultLogo />` across `DashboardLayout.jsx`, `LandingPage.jsx`, `LoginPage.jsx`, and `RegisterPage.jsx`; updated `README.md` and `PROMPTS.md` per `AGENTS.md`.
+- **Flaws Caught:** None observed (prevented duplicate SVG gradient `<linearGradient>` DOM IDs across multiple instances via `useId()`).
+- **How It Was Fixed:** Built a single shared `<TrustVaultLogo />` component and configured `font-display` globally for headings, verified `npm run build` inside `client/`, committed, and pushed to `origin/main`.
 - **Commit:** `[COMMIT_HASH]`

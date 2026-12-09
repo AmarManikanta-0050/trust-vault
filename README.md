@@ -119,7 +119,8 @@ trust-vault/
 │       ├── components/
 │       │   ├── PreviewModal.jsx        # Inline PDF/image/text blob preview + restricted Office notice
 │       │   ├── ProtectedRoute.jsx      # Auth & admin route guard
-│       │   └── ShareModal.jsx          # User search, share grant, permission change, immediate revoke
+│       │   ├── ShareModal.jsx          # User search, share grant, permission change, immediate revoke
+│       │   └── TrustVaultLogo.jsx      # Custom emerald shield mark + Space Grotesk TRUSTVAULT wordmark
 │       ├── context/
 │       │   └── AuthContext.jsx         # Session auth context (/auth/me, login, register, logout)
 │       ├── layouts/

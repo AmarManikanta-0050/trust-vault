@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { ArrowRight, ShieldCheck } from "lucide-react";
+import { ArrowRight } from "lucide-react";
+import { TrustVaultLogo } from "../components/TrustVaultLogo";
 import { useAuth } from "../context/AuthContext";
 import { getApiErrorMessage } from "../services/api";
 
@@ -39,15 +40,15 @@ export function LoginPage() {
   return (
     <div className="tv-grid-bg relative flex min-h-screen items-center justify-center overflow-hidden px-4 py-12">
       <div className="tv-card relative z-10 w-full max-w-md p-7 sm:p-8">
-        <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-emerald-400/30 bg-emerald-400/10 text-emerald-300 shadow-[0_0_16px_-3px_rgba(52,211,153,0.45)]">
-            <ShieldCheck className="h-5 w-5" />
-          </div>
+        <div className="flex flex-col gap-3">
+          <TrustVaultLogo size="md" />
           <div>
             <h1 className="text-lg font-bold tracking-tight text-white">
-              Sign in to TRUST<span className="text-emerald-400">VAULT</span>
+              Sign in to your workspace
             </h1>
-            <p className="text-xs text-slate-400">Access your encrypted workspace</p>
+            <p className="mt-0.5 text-xs text-slate-400">
+              Access your encrypted documents
+            </p>
           </div>
         </div>
 

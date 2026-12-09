@@ -10,6 +10,10 @@
   body {
     @apply bg-[#05080D] font-sans text-slate-100 antialiased;
   }
+
+  h1 {
+    @apply font-display;
+  }
 }
 
 @layer components {

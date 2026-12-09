@@ -8,9 +8,9 @@ import {
   Menu,
   Share2,
   ShieldAlert,
-  ShieldCheck,
   X,
 } from "lucide-react";
+import { TrustVaultLogo } from "../components/TrustVaultLogo";
 import { useAuth } from "../context/AuthContext";
 
 export function DashboardLayout() {
@@ -42,16 +42,7 @@ export function DashboardLayout() {
     .charAt(0)
     .toUpperCase();
 
-  const renderBrand = () => (
-    <div className="flex items-center gap-2.5">
-      <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-emerald-400/30 bg-emerald-400/10 text-emerald-300 shadow-[0_0_16px_-3px_rgba(52,211,153,0.45)]">
-        <ShieldCheck className="h-4 w-4" />
-      </div>
-      <span className="text-sm font-bold tracking-wider uppercase text-white">
-        TRUST<span className="text-emerald-400">VAULT</span>
-      </span>
-    </div>
-  );
+  const renderBrand = () => <TrustVaultLogo size="md" />;
 
   const renderNavLinks = (onNavigate) => (
     <nav className="space-y-1.5 px-3 py-5">

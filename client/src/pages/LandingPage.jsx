@@ -1,5 +1,5 @@
 import { Link, Navigate } from "react-router-dom";
-import { ShieldCheck } from "lucide-react";
+import { TrustVaultLogo } from "../components/TrustVaultLogo";
 import { useAuth } from "../context/AuthContext";
 
 export function LandingPage() {
@@ -22,15 +22,11 @@ export function LandingPage() {
   return (
     <main className="tv-grid-bg relative flex min-h-screen items-center justify-center overflow-hidden px-4 py-8">
       <section className="tv-card relative z-10 w-full max-w-md p-7 text-center sm:p-10">
-        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border border-emerald-400/30 bg-emerald-400/10 text-emerald-300 shadow-[0_0_24px_-4px_rgba(52,211,153,0.45)]">
-          <ShieldCheck className="h-7 w-7" aria-hidden="true" />
-        </div>
-
-        <h1 className="mt-5 text-2xl font-bold tracking-wider uppercase text-white sm:text-3xl">
-          TRUST<span className="text-emerald-400">VAULT</span>
+        <h1 className="flex justify-center">
+          <TrustVaultLogo size="lg" stacked />
         </h1>
 
-        <p className="mt-3 text-sm leading-relaxed text-slate-300 sm:text-base">
+        <p className="mt-4 text-sm leading-relaxed text-slate-300 sm:text-base">
           Confidential document sharing with server-enforced access control.
         </p>
 
