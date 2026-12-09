@@ -89,7 +89,7 @@ See [THREATS.md](THREATS.md) for threat scenarios, code mitigations, and test ev
   - **Shared With Me Page:** Lists shared documents with owner details (`owner` populated by `GET /api/documents/shared`), `View Only` / `Can Download` badges, inline Preview for all recipients, disabled Download state for `view`-only grants, and graceful handling of backend `403` errors.
   - **Audit Trail Page:** Filterable (`action`, `outcome`, `documentId`) paginated owner audit history displaying sequence numbers, timestamps, actors, and SHA-256 hashes.
   - **Admin Console Page:** Visible when `user.accountRole === "admin"`; includes user management (`Activate`/`Disable`), global security audit log, one-click `Verify Audit Chain Integrity` button (`/api/admin/audit/verify`), and reasoned exceptional `share`/`revoke`/`delete` controls with zero preview/download buttons.
-  - **API & Deployment Config:** Axios client (`withCredentials: true`, normalized `resolveApiBaseUrl()` supporting `VITE_API_BASE_URL` or `https://trust-vault-80l4.onrender.com/api` in production / `/api` in Vite dev), Vite dev proxy forwarding `/api` to `http://localhost:5000`, and `client/vercel.json` SPA routing rewrite.
+  - **API & Deployment Config:** Axios client (`withCredentials: true`, `resolveApiBaseUrl()` using same-origin `/api` automatically on `*.vercel.app` via `client/vercel.json` and Vite dev proxy in development), Vite dev proxy forwarding `/api` to `http://localhost:5000`, and `client/vercel.json` proxying `/api/:path*` to `https://trust-vault-80l4.onrender.com/api/:path*` alongside the SPA fallback rewrite.
 
 ---
 
@@ -110,7 +110,7 @@ trust-vault/
 │   ├── package-lock.json
 │   ├── postcss.config.js
 │   ├── tailwind.config.js
-│   ├── vercel.json                     # Vercel SPA rewrite rule
+│   ├── vercel.json                     # Vercel /api proxy rewrite + SPA fallback rule
 │   ├── vite.config.js                  # Vite dev server + /api -> http://localhost:5000 proxy
 │   └── src/
 │       ├── App.jsx                     # React Router routes & protected/admin guards
@@ -244,7 +244,7 @@ npm run build          # production bundle in client/dist/
 ```
 
 ### Frontend Environment Variables (`client/.env`)
-- `VITE_API_BASE_URL` (leave `/api` for Vite dev proxy; set to `https://<your-render-service>.onrender.com/api` when deploying `client/` on Vercel and `server/` on Render). Never place secrets in `VITE_*` variables.
+- `VITE_API_BASE_URL` (leave `/api` for Vite dev proxy; `*.vercel.app` deployments automatically route through same-origin `/api` via `client/vercel.json` so auth cookies remain first-party unless `VITE_USE_DIRECT_API=true` is set). Never place secrets in `VITE_*` variables.
 
 ---
 

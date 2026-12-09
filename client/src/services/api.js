@@ -3,6 +3,14 @@ import axios from "axios";
 const PRODUCTION_API_BASE_URL = "https://trust-vault-80l4.onrender.com/api";
 
 export function resolveApiBaseUrl() {
+  if (
+    typeof window !== "undefined" &&
+    window.location.hostname.endsWith(".vercel.app") &&
+    import.meta.env.VITE_USE_DIRECT_API !== "true"
+  ) {
+    return "/api";
+  }
+
   const raw = import.meta.env.VITE_API_BASE_URL?.trim();
   if (!raw) {
     return import.meta.env.PROD ? PRODUCTION_API_BASE_URL : "/api";
@@ -20,9 +28,32 @@ export const api = axios.create({
   withCredentials: true,
 });
 
+api.interceptors.response.use(
+  (response) => response,
+  (err) => {
+    if (
+      typeof window !== "undefined" &&
+      err?.response?.status === 401
+    ) {
+      const requestUrl = String(err?.config?.url || "");
+      const isPublicAuthRoute =
+        requestUrl.includes("/auth/login") ||
+        requestUrl.includes("/auth/register") ||
+        requestUrl.includes("/auth/session");
+      if (!isPublicAuthRoute) {
+        window.dispatchEvent(new CustomEvent("trustvault:unauthorized"));
+      }
+    }
+    return Promise.reject(err);
+  }
+);
+
 export function getApiErrorMessage(err, fallback = "Something went wrong") {
   if (err?.response?.data?.message) {
     return err.response.data.message;
+  }
+  if (err?.response?.status === 413) {
+    return "File size exceeds the upload limit.";
   }
   if (err?.message && !err.message.toLowerCase().includes("network")) {
     return err.message;

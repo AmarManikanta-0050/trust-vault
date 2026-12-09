@@ -37,6 +37,16 @@ export function AuthProvider({ children }) {
     refreshUser();
   }, [refreshUser]);
 
+  useEffect(() => {
+    const handleUnauthorized = () => {
+      setUser(null);
+    };
+    window.addEventListener("trustvault:unauthorized", handleUnauthorized);
+    return () => {
+      window.removeEventListener("trustvault:unauthorized", handleUnauthorized);
+    };
+  }, []);
+
   const login = async (credentials) => {
     const res = await authApi.login(credentials);
     const loggedInUser = res?.data?.user || null;
