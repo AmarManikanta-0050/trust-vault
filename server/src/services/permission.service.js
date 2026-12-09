@@ -23,10 +23,6 @@ export async function authorizeDocumentAccess({
     throw new ForbiddenError("Account is disabled", "ACCOUNT_DISABLED");
   }
 
-  if (user.emailVerified !== true) {
-    throw new ForbiddenError("Verify your email first", "EMAIL_NOT_VERIFIED");
-  }
-
   if (!VALID_PERMISSIONS.has(requiredPermission)) {
     throw new ForbiddenError("You do not have permission to access this resource");
   }

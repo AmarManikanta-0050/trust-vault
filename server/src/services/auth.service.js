@@ -117,7 +117,7 @@ export async function registerUser(payload) {
       email,
       passwordHash,
       accountRole: "user",
-      emailVerified: false,
+      emailVerified: true,
       accountStatus: "active",
     };
     const created = session

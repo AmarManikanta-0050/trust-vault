@@ -1,11 +1,11 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { ShieldCheck } from "lucide-react";
+import { ArrowRight, ShieldCheck } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { getApiErrorMessage } from "../services/api";
 
 export function RegisterPage() {
-  const { register } = useAuth();
+  const { register, login } = useAuth();
   const navigate = useNavigate();
 
   const [form, setForm] = useState({
@@ -40,7 +40,11 @@ export function RegisterPage() {
         password: form.password,
         confirmPassword: form.confirmPassword,
       });
-      navigate("/login?registered=1");
+      await login({
+        identifier: form.email.trim(),
+        password: form.password,
+      });
+      navigate("/dashboard");
     } catch (err) {
       setError(getApiErrorMessage(err, "Unable to complete registration."));
     } finally {
@@ -49,31 +53,40 @@ export function RegisterPage() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4 py-12">
-      <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-7 shadow-sm">
-        <div className="flex items-center gap-2.5">
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-slate-900 text-teal-400">
+    <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[#06090F] px-4 py-12">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -right-24 top-0 h-72 w-72 rounded-full bg-emerald-500/10 blur-3xl"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute bottom-0 left-0 h-72 w-72 rounded-full bg-sky-500/10 blur-3xl"
+      />
+
+      <div className="relative z-10 w-full max-w-md rounded-3xl border border-white/[0.1] bg-white/[0.04] p-7 shadow-2xl shadow-black/60 backdrop-blur-2xl sm:p-8">
+        <div className="flex items-center gap-3">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-emerald-400/25 bg-emerald-400/10 text-emerald-300">
             <ShieldCheck className="h-5 w-5" />
           </div>
           <div>
-            <h1 className="text-lg font-bold text-slate-900">
+            <h1 className="text-lg font-bold tracking-tight text-white">
               Create your TrustVault account
             </h1>
-            <p className="text-xs text-slate-500">
-              Standard user privileges enforced server-side
+            <p className="text-xs text-slate-400">
+              Launch your private document workspace
             </p>
           </div>
         </div>
 
         {error && (
-          <div className="mt-5 rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700">
+          <div className="mt-5 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-xs font-medium text-rose-200">
             {error}
           </div>
         )}
 
         <form onSubmit={handleSubmit} className="mt-6 space-y-4">
           <div>
-            <label className="block text-xs font-semibold text-slate-700">
+            <label className="block text-xs font-semibold text-slate-300">
               Full Name
             </label>
             <input
@@ -82,12 +95,12 @@ export function RegisterPage() {
               value={form.fullName}
               onChange={handleChange("fullName")}
               placeholder="Alice Vance"
-              className="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-sky-600 focus:outline-none focus:ring-1 focus:ring-sky-600"
+              className="tv-input mt-1.5"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700">
+            <label className="block text-xs font-semibold text-slate-300">
               Username
             </label>
             <input
@@ -96,12 +109,12 @@ export function RegisterPage() {
               value={form.username}
               onChange={handleChange("username")}
               placeholder="alice_vance"
-              className="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-sky-600 focus:outline-none focus:ring-1 focus:ring-sky-600"
+              className="tv-input mt-1.5"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700">
+            <label className="block text-xs font-semibold text-slate-300">
               Email Address
             </label>
             <input
@@ -110,12 +123,12 @@ export function RegisterPage() {
               value={form.email}
               onChange={handleChange("email")}
               placeholder="alice@company.com"
-              className="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-sky-600 focus:outline-none focus:ring-1 focus:ring-sky-600"
+              className="tv-input mt-1.5"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700">
+            <label className="block text-xs font-semibold text-slate-300">
               Password
             </label>
             <input
@@ -124,12 +137,12 @@ export function RegisterPage() {
               value={form.password}
               onChange={handleChange("password")}
               placeholder="At least 8 chars with letters & numbers"
-              className="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-sky-600 focus:outline-none focus:ring-1 focus:ring-sky-600"
+              className="tv-input mt-1.5"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700">
+            <label className="block text-xs font-semibold text-slate-300">
               Confirm Password
             </label>
             <input
@@ -137,26 +150,27 @@ export function RegisterPage() {
               required
               value={form.confirmPassword}
               onChange={handleChange("confirmPassword")}
-              className="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-sky-600 focus:outline-none focus:ring-1 focus:ring-sky-600"
+              className="tv-input mt-1.5"
             />
           </div>
 
           <button
             type="submit"
             disabled={submitting}
-            className="w-full rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
+            className="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-400 px-4 py-2.5 text-sm font-semibold text-slate-950 shadow-sm shadow-emerald-500/20 transition hover:bg-emerald-300 disabled:cursor-not-allowed disabled:opacity-60"
           >
-            {submitting ? "Creating account…" : "Create Account"}
+            {submitting ? "Creating workspace…" : "Create Account"}
+            {!submitting && <ArrowRight className="h-4 w-4" />}
           </button>
         </form>
 
-        <div className="mt-5 flex items-center justify-between text-xs text-slate-500">
-          <Link to="/" className="hover:text-slate-900">
+        <div className="mt-6 flex items-center justify-between border-t border-white/[0.08] pt-5 text-xs text-slate-400">
+          <Link to="/" className="transition hover:text-white">
             ← Back to home
           </Link>
           <Link
             to="/login"
-            className="font-semibold text-sky-600 hover:text-sky-700"
+            className="font-semibold text-emerald-300 transition hover:text-emerald-200"
           >
             Already have an account?
           </Link>

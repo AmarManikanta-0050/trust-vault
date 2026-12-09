@@ -23,7 +23,7 @@ describe("Mongoose Models (PRD Section 7)", () => {
     expect(user.username).toBe("alice_01");
     expect(user.email).toBe("alice@example.com");
     expect(user.accountRole).toBe("user");
-    expect(user.emailVerified).toBe(false);
+    expect(user.emailVerified).toBe(true);
     expect(user.accountStatus).toBe("active");
 
     expect(User.schema.path("passwordHash").options.select).toBe(false);

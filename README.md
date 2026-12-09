@@ -44,12 +44,12 @@ See [THREATS.md](THREATS.md) for threat scenarios, code mitigations, and test ev
   - `AuditEvent` (immutable append-only event schema with query-level update/delete rejection hooks and unique `eventId`/`sequence` indexes)
   - `AuditHead` (singleton `main-audit-chain` head pointer tracking latest sequence and hash)
 - **Authentication & Session Management (`/api/auth`):**
-  - `POST /api/auth/register` — Validates input, enforces `bcrypt` password hashing, allows immediate login without email SMTP blocking, and prevents public registration from assigning `accountRole: "admin"`.
+  - `POST /api/auth/register` — Validates input, enforces `bcrypt` password hashing, activates accounts immediately (`accountStatus: "active"`, `emailVerified: true`) upon registration so users can register, log in, search, and share right away without email verification, and prevents public registration from assigning `accountRole: "admin"`.
   - `POST /api/auth/login` — Authenticates by email or username, rejects disabled accounts, creates an active `Session` record in MongoDB, and issues a short-lived signed JWT inside an `HttpOnly`, `SameSite=Lax` cookie (`tv_access_token`).
   - `POST /api/auth/logout` — Revokes the active `Session` in MongoDB (`status: "revoked"`, `revokedAt`) and clears the auth cookie.
   - `GET /api/auth/me` — Verifies JWT, active MongoDB `Session`, and active MongoDB `User` before returning sanitized user details.
-- **Verified User Search (`/api/users`):**
-  - `GET /api/users/search?q=` — Restricted to authenticated, verified users (`requireVerified`); searches active, verified users by email or username (with escaped regex) and returns minimal `{ _id, fullName, username, email }`, excluding self and disabled/unverified accounts.
+- **Active User Search (`/api/users`):**
+  - `GET /api/users/search?q=` — Protected by `authenticate` + `requireVerified` (active-account guard); searches active users by email or username (with escaped regex) and returns minimal `{ _id, fullName, username, email }`, excluding self and disabled accounts.
 - **Private Document Upload, Access, Streaming & Deletion (`/api/documents`):**
   - `POST /api/documents` — Validates multipart uploads via `multer` memory storage (`10 MB` max), extension allowlist (`pdf`, `doc`, `docx`, `txt`, `xls`, `xlsx`, `ppt`, `pptx`, `png`, `jpg`, `jpeg`, `webp`), declared MIME type, `file-type` magic-byte signatures (plus strict UTF-8/control-char check for `.txt`), non-empty size, and safe normalized filenames. Generates backend UUID keys (`docs/<ownerId>/<uuid>.<ext>`), computes SHA-256 checksums, streams binary chunks into the private MongoDB GridFS bucket (`trustvault_files`) via `uploadPrivateObject`, saves `Document` records (`status: "active"`), and performs compensating GridFS deletion (`deletePrivateObject`) if the MongoDB metadata write fails.
   - `GET /api/documents/owned` — Lists active documents owned by the authenticated user while excluding internal `storageKey`.
@@ -60,7 +60,7 @@ See [THREATS.md](THREATS.md) for threat scenarios, code mitigations, and test ev
   - `DELETE /api/documents/:id` — Enforces ownership (`authorizeDocument("owner")`) and soft-deletes the document (`status: "deleted"`, `deletedAt`), immediately blocking all subsequent access.
 - **Document Sharing & Immediate Revocation (`/api/documents/:id/shares`):**
   - All endpoints strictly enforce `document.ownerId.equals(req.user._id)` on the server (`authorizeDocument("owner")`):
-  - `POST /api/documents/:id/shares` — Grants `"view"` or `"download"` access to an active, verified recipient (rejecting self-sharing, unverified/disabled recipients, duplicate active shares, and non-owners).
+  - `POST /api/documents/:id/shares` — Grants `"view"` or `"download"` access to an active recipient (rejecting self-sharing, disabled recipients, duplicate active shares, and non-owners).
   - `GET /api/documents/:id/shares` — Lists active share grants for the owned document.
   - `PATCH /api/documents/:id/shares/:shareId` — Verifies `share.documentId.equals(document._id)` and active status before updating `"view"` / `"download"` permission.
   - `DELETE /api/documents/:id/shares/:shareId` — Verifies `share.documentId.equals(document._id)` and immediately sets `status: "revoked"` and `revokedAt: new Date()`.
@@ -81,17 +81,14 @@ See [THREATS.md](THREATS.md) for threat scenarios, code mitigations, and test ev
   - Centralized `notFoundHandler` and `errorHandler` returning normalized JSON errors (`413` for `>10 MB`, `415` for unsupported/spoofed types, `503` for storage outages) without stack traces, DB URIs, filesystem paths, or secrets.
   - Security headers (`helmet`), strict origin-allowlisted credentialed CORS (`CLIENT_URL`), and `GET /api/health`.
 
-- **Frontend Application (`client/`, React + Vite + Tailwind CSS):**
-  - **Public Pages:** Landing page showcasing `G1`–`G5` guarantees, Register page (`POST /api/auth/register`), and Login page (`POST /api/auth/login`) with clean, secret-safe error feedback.
+- **Frontend Application (`client/`, React + Vite + Tailwind CSS — Midnight Obsidian & Emerald Glass Theme):**
+  - **Public Pages:** Minimal dark-glass entry Landing page (`TrustVault` emblem, `"Confidential document sharing with server-enforced access control."`, `Sign In` / `Create Account` actions, and automatic `/dashboard` redirect for signed-in users), Register page (`POST /api/auth/register` followed by automatic session sign-in straight into `/dashboard`), and Login page (`POST /api/auth/login`) with clean, secret-safe error feedback.
   - **Dashboard & Navigation Layout:** Responsive desktop sidebar and mobile drawer (`DashboardLayout`), summary counts (owned docs, shared with me, recent uploads, recent audit activity), and conditional Admin Console link (`user.accountRole === "admin"`).
-  - **My Documents Page:** Drag-and-drop/file upload dropzone (validating the 12-extension allowlist and `10 MB` cap), active document list, inline `PreviewModal` (rendering PDFs, images, and safe escaped text via `/api/documents/:id/preview` and showing a restricted notice for Office formats), Download button, Soft-Delete button, and `ShareModal` (verified user search, `view`/`download` grant, inline permission toggle, and immediate revoke).
+  - **My Documents Page:** Drag-and-drop/file upload dropzone (validating the 12-extension allowlist and `10 MB` cap), active document list, inline `PreviewModal` (rendering PDFs, images, and safe escaped text via `/api/documents/:id/preview` and showing a restricted notice for Office formats), Download button, Soft-Delete button, and `ShareModal` (active user search, `view`/`download` grant, inline permission toggle, and immediate revoke).
   - **Shared With Me Page:** Lists shared documents with owner details (`owner` populated by `GET /api/documents/shared`), `View Only` / `Can Download` badges, inline Preview for all recipients, disabled Download state for `view`-only grants, and graceful handling of backend `403` errors.
   - **Audit Trail Page:** Filterable (`action`, `outcome`, `documentId`) paginated owner audit history displaying sequence numbers, timestamps, actors, and SHA-256 hashes.
   - **Admin Console Page:** Visible when `user.accountRole === "admin"`; includes user management (`Activate`/`Disable`), global security audit log, one-click `Verify Audit Chain Integrity` button (`/api/admin/audit/verify`), and reasoned exceptional `share`/`revoke`/`delete` controls with zero preview/download buttons.
   - **API & Deployment Config:** Axios client (`withCredentials: true`, `baseURL: import.meta.env.VITE_API_BASE_URL || "/api"`), Vite dev proxy forwarding `/api` to `http://localhost:5000`, and `client/vercel.json` SPA routing rewrite.
-
-### Pending Implementation
-- Email verification endpoints and external audit checkpoint storage/signing keys (`PRD Section 12.6`).
 
 ---
 
@@ -130,7 +127,7 @@ trust-vault/
 │       │   ├── AdminConsolePage.jsx    # Admin user controls, global audit, verify chain, reasoned actions
 │       │   ├── AuditTrailPage.jsx      # Owner filterable & paginated audit history
 │       │   ├── DashboardPage.jsx       # Vault summary stats & recent activity
-│       │   ├── LandingPage.jsx         # Public overview & G1–G5 security highlights
+│       │   ├── LandingPage.jsx         # Minimal glassmorphic Sign In / Create Account entry page
 │       │   ├── LoginPage.jsx           # Login form
 │       │   ├── MyDocumentsPage.jsx     # Dropzone upload, owned list, preview, download, share, delete
 │       │   ├── RegisterPage.jsx        # Registration form
@@ -163,7 +160,7 @@ trust-vault/
         │   ├── errorHandler.js         # 404 handler and secret-safe centralized error middleware
         │   ├── rateLimit.js            # Login rate limiter (express-rate-limit)
         │   ├── requireAdmin.js         # Administrator role guard with audited denial
-        │   └── requireVerified.js      # Active + verified account guard for recipient search & owner audit
+        │   └── requireVerified.js      # Active account guard for recipient search & owner audit
         ├── models/
         │   ├── AuditEvent.js           # Append-only audit event schema
         │   ├── AuditHead.js            # Main audit chain head singleton schema
@@ -188,7 +185,7 @@ trust-vault/
         │   ├── permission.service.js   # Central live-MongoDB authorizeDocumentAccess engine
         │   ├── share.service.js        # Share creation, listing, permission update, and immediate revocation
         │   ├── storage.service.js      # Private MongoDB GridFSBucket (trustvault_files) upload, stream & delete wrapper
-        │   └── user.service.js         # Minimal verified-user search service
+        │   └── user.service.js         # Minimal active-user search service
         ├── utils/
         │   ├── auditHash.js            # Deterministic canonical JSON serialization & SHA-256 chain hashing
         │   ├── errors.js               # Operational AppError class hierarchy (400–503)

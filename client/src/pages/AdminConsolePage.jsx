@@ -88,9 +88,7 @@ export function AdminConsolePage() {
         status: nextStatus,
         reason: `Admin status change to ${nextStatus}`,
       });
-      setNotice(
-        `User @${targetUser.username} is now ${nextStatus}.`
-      );
+      setNotice(`User @${targetUser.username} is now ${nextStatus}.`);
       await loadAdminData();
     } catch (err) {
       setError(getApiErrorMessage(err, "Failed to update user status."));
@@ -148,52 +146,50 @@ export function AdminConsolePage() {
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="flex items-center gap-2 text-xl font-bold text-slate-900">
-            <ShieldAlert className="h-5 w-5 text-sky-600" />
+        <div className="flex flex-wrap items-center gap-3">
+          <h1 className="flex items-center gap-2.5 text-2xl font-bold tracking-tight text-white">
+            <ShieldAlert className="h-6 w-6 text-sky-400" />
             Admin Security Console
           </h1>
-          <p className="text-xs text-slate-500">
-            User governance, global audit monitoring, chain verification, and
-            reasoned exceptions. Content preview/download is intentionally
-            disabled for administrators.
-          </p>
+          <span className="rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-0.5 text-[11px] font-medium text-slate-400">
+            Metadata &amp; Governance Only
+          </span>
         </div>
 
         <button
           type="button"
           onClick={handleVerifyChain}
           disabled={verifying}
-          className="inline-flex items-center justify-center gap-2 rounded-lg bg-slate-900 px-4 py-2 text-xs font-semibold text-white transition hover:bg-slate-800 disabled:opacity-60"
+          className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-400 px-4 py-2.5 text-xs font-semibold text-slate-950 shadow-sm shadow-emerald-500/20 transition hover:bg-emerald-300 disabled:opacity-60"
         >
-          <ShieldCheck className="h-4 w-4 text-teal-400" />
+          <ShieldCheck className="h-4 w-4" />
           {verifying ? "Verifying Chain…" : "Verify Audit Chain Integrity"}
         </button>
       </div>
 
       {error && (
-        <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-700">
+        <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-xs font-medium text-rose-200">
           {error}
         </div>
       )}
       {notice && (
-        <div className="rounded-lg border border-teal-200 bg-teal-50 px-4 py-3 text-xs font-medium text-teal-800">
+        <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-xs font-medium text-emerald-200">
           {notice}
         </div>
       )}
 
       {verification && (
         <div
-          className={`flex items-start gap-3 rounded-xl border p-4 ${
+          className={`flex items-start gap-3 rounded-2xl border p-4 backdrop-blur-xl ${
             verification.valid
-              ? "border-teal-200 bg-teal-50 text-teal-900"
-              : "border-red-200 bg-red-50 text-red-900"
+              ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-100"
+              : "border-rose-500/30 bg-rose-500/10 text-rose-100"
           }`}
         >
           {verification.valid ? (
-            <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-teal-700" />
+            <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-300" />
           ) : (
-            <AlertOctagon className="mt-0.5 h-5 w-5 shrink-0 text-red-700" />
+            <AlertOctagon className="mt-0.5 h-5 w-5 shrink-0 text-rose-300" />
           )}
           <div className="text-xs">
             <p className="font-bold">
@@ -201,10 +197,11 @@ export function AdminConsolePage() {
                 ? "PASS — Audit Hash Chain Verified"
                 : "FAIL — Audit Chain Tampering Detected"}
             </p>
-            <p className="mt-1">
-              Total events checked: <strong>{verification.totalEvents}</strong>{" "}
+            <p className="mt-1 text-slate-300">
+              Total events checked:{" "}
+              <strong className="text-white">{verification.totalEvents}</strong>{" "}
               · Broken at sequence:{" "}
-              <strong>
+              <strong className="text-white">
                 {verification.brokenAtSequence ?? "None"}
               </strong>
             </p>
@@ -213,70 +210,69 @@ export function AdminConsolePage() {
       )}
 
       {/* User Management */}
-      <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-        <div className="flex items-center gap-2 border-b border-slate-200 px-5 py-3.5">
-          <Users className="h-4 w-4 text-sky-600" />
-          <h2 className="text-sm font-semibold text-slate-900">
+      <section className="tv-card overflow-hidden">
+        <div className="flex items-center gap-2 border-b border-white/[0.07] px-5 py-4">
+          <Users className="h-4 w-4 text-sky-400" />
+          <h2 className="text-sm font-semibold text-white">
             User Management ({users.length})
           </h2>
         </div>
 
         {loading ? (
-          <div className="p-5 text-xs text-slate-500">Loading users…</div>
+          <div className="p-5 text-xs text-slate-400">Loading users…</div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-slate-200 text-left text-xs">
-              <thead className="bg-slate-50 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+            <table className="min-w-full divide-y divide-white/[0.06] text-left text-xs">
+              <thead className="bg-white/[0.02] text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                 <tr>
-                  <th className="px-5 py-3">User</th>
-                  <th className="px-4 py-3">Role</th>
-                  <th className="px-4 py-3">Verified</th>
-                  <th className="px-4 py-3">Status</th>
-                  <th className="px-5 py-3 text-right">Action</th>
+                  <th className="px-5 py-3.5">User</th>
+                  <th className="px-4 py-3.5">Role</th>
+                  <th className="px-4 py-3.5">Status</th>
+                  <th className="px-5 py-3.5 text-right">Action</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 bg-white">
+              <tbody className="divide-y divide-white/[0.05]">
                 {users.map((u) => {
                   const isSelf = u.id === currentUser?.id;
                   const isActive = u.accountStatus === "active";
                   return (
-                    <tr key={u.id} className="hover:bg-slate-50">
-                      <td className="px-5 py-3">
-                        <p className="font-semibold text-slate-900">
+                    <tr
+                      key={u.id}
+                      className="transition hover:bg-white/[0.03]"
+                    >
+                      <td className="px-5 py-3.5">
+                        <p className="font-semibold text-slate-100">
                           {u.fullName}
                         </p>
-                        <p className="text-[11px] text-slate-500">
+                        <p className="text-[11px] text-slate-400">
                           @{u.username} · {u.email}
                         </p>
                       </td>
-                      <td className="px-4 py-3">
-                        <span className="rounded bg-slate-100 px-2 py-0.5 text-[11px] font-medium">
+                      <td className="px-4 py-3.5">
+                        <span className="rounded-md border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[11px] font-medium text-slate-300">
                           {u.accountRole}
                         </span>
                       </td>
-                      <td className="px-4 py-3 text-slate-600">
-                        {u.emailVerified ? "Verified" : "Unverified"}
-                      </td>
-                      <td className="px-4 py-3">
+                      <td className="px-4 py-3.5">
                         <span
-                          className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                          className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ring-1 ring-inset ${
                             isActive
-                              ? "bg-teal-50 text-teal-700"
-                              : "bg-red-50 text-red-700"
+                              ? "bg-emerald-500/10 text-emerald-300 ring-emerald-500/25"
+                              : "bg-rose-500/10 text-rose-300 ring-rose-500/25"
                           }`}
                         >
                           {u.accountStatus}
                         </span>
                       </td>
-                      <td className="px-5 py-3 text-right">
+                      <td className="px-5 py-3.5 text-right">
                         <button
                           type="button"
                           disabled={isSelf && isActive}
                           onClick={() => handleToggleUserStatus(u)}
-                          className={`rounded-md border px-3 py-1.5 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-40 ${
+                          className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-40 ${
                             isActive
-                              ? "border-red-200 bg-red-50 text-red-700 hover:bg-red-100"
-                              : "border-teal-200 bg-teal-50 text-teal-700 hover:bg-teal-100"
+                              ? "border-rose-500/30 bg-rose-500/10 text-rose-300 hover:bg-rose-500/20"
+                              : "border-emerald-500/30 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20"
                           }`}
                         >
                           {isActive ? "Disable" : "Activate"}
@@ -292,21 +288,17 @@ export function AdminConsolePage() {
       </section>
 
       {/* Exceptional Reasoned Document Controls */}
-      <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-        <h2 className="text-sm font-semibold text-slate-900">
+      <section className="tv-card p-5 sm:p-6">
+        <h2 className="text-sm font-semibold text-white">
           Exceptional Document Controls (Mandatory Reason)
         </h2>
-        <p className="mt-1 text-xs text-slate-500">
-          Every administrative share, revoke, or soft-delete requires an explicit
-          audit reason and does not grant file content preview or download.
-        </p>
 
         <form
           onSubmit={handleExceptionalSubmit}
-          className="mt-4 grid gap-3 sm:grid-cols-2"
+          className="mt-4 grid gap-3.5 sm:grid-cols-2"
         >
           <div>
-            <label className="block text-xs font-semibold text-slate-700">
+            <label className="block text-xs font-semibold text-slate-300">
               Operation
             </label>
             <select
@@ -317,7 +309,7 @@ export function AdminConsolePage() {
                   operation: e.target.value,
                 }))
               }
-              className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 focus:border-sky-600 focus:outline-none"
+              className="tv-select mt-1.5 w-full"
             >
               <option value="share">Exceptional Share</option>
               <option value="revoke">Exceptional Revoke</option>
@@ -326,7 +318,7 @@ export function AdminConsolePage() {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700">
+            <label className="block text-xs font-semibold text-slate-300">
               Document ID
             </label>
             <input
@@ -340,14 +332,14 @@ export function AdminConsolePage() {
                 }))
               }
               placeholder="24-char MongoDB Document ObjectId"
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-xs text-slate-900 focus:border-sky-600 focus:outline-none"
+              className="tv-input mt-1.5 py-2 font-mono text-xs"
             />
           </div>
 
           {exceptionalForm.operation === "share" && (
             <>
               <div>
-                <label className="block text-xs font-semibold text-slate-700">
+                <label className="block text-xs font-semibold text-slate-300">
                   Recipient Email or Username
                 </label>
                 <input
@@ -361,11 +353,11 @@ export function AdminConsolePage() {
                     }))
                   }
                   placeholder="recipient@company.com"
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-xs text-slate-900 focus:border-sky-600 focus:outline-none"
+                  className="tv-input mt-1.5 py-2 text-xs"
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700">
+                <label className="block text-xs font-semibold text-slate-300">
                   Permission
                 </label>
                 <select
@@ -376,7 +368,7 @@ export function AdminConsolePage() {
                       permission: e.target.value,
                     }))
                   }
-                  className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 focus:border-sky-600 focus:outline-none"
+                  className="tv-select mt-1.5 w-full"
                 >
                   <option value="view">view</option>
                   <option value="download">download</option>
@@ -387,7 +379,7 @@ export function AdminConsolePage() {
 
           {exceptionalForm.operation === "revoke" && (
             <div className="sm:col-span-2">
-              <label className="block text-xs font-semibold text-slate-700">
+              <label className="block text-xs font-semibold text-slate-300">
                 Share ID
               </label>
               <input
@@ -401,13 +393,13 @@ export function AdminConsolePage() {
                   }))
                 }
                 placeholder="24-char MongoDB Share ObjectId"
-                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-xs text-slate-900 focus:border-sky-600 focus:outline-none"
+                className="tv-input mt-1.5 py-2 font-mono text-xs"
               />
             </div>
           )}
 
           <div className="sm:col-span-2">
-            <label className="block text-xs font-semibold text-slate-700">
+            <label className="block text-xs font-semibold text-slate-300">
               Mandatory Administrative Reason
             </label>
             <input
@@ -421,7 +413,7 @@ export function AdminConsolePage() {
                 }))
               }
               placeholder="e.g., Security incident containment #INC-204"
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-xs text-slate-900 focus:border-sky-600 focus:outline-none"
+              className="tv-input mt-1.5 py-2 text-xs"
             />
           </div>
 
@@ -429,7 +421,7 @@ export function AdminConsolePage() {
             <button
               type="submit"
               disabled={submittingAction}
-              className="rounded-lg bg-slate-900 px-4 py-2 text-xs font-semibold text-white transition hover:bg-slate-800 disabled:opacity-60"
+              className="rounded-xl bg-white px-4 py-2 text-xs font-semibold text-slate-950 transition hover:bg-slate-200 disabled:opacity-60"
             >
               {submittingAction
                 ? "Executing…"
@@ -440,9 +432,9 @@ export function AdminConsolePage() {
       </section>
 
       {/* Global Security Audit Log */}
-      <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-        <div className="flex flex-col gap-3 border-b border-slate-200 px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between">
-          <h2 className="text-sm font-semibold text-slate-900">
+      <section className="tv-card overflow-hidden">
+        <div className="flex flex-col gap-3 border-b border-white/[0.07] px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+          <h2 className="text-sm font-semibold text-white">
             Global Security Audit Log ({events.length})
           </h2>
           <div className="flex gap-2">
@@ -453,14 +445,14 @@ export function AdminConsolePage() {
                 setAuditFilters((prev) => ({ ...prev, action: e.target.value }))
               }
               placeholder="Filter action…"
-              className="rounded-md border border-slate-300 px-2.5 py-1 text-xs focus:border-sky-600 focus:outline-none"
+              className="tv-input w-40 py-1.5 text-xs"
             />
             <select
               value={auditFilters.outcome}
               onChange={(e) =>
                 setAuditFilters((prev) => ({ ...prev, outcome: e.target.value }))
               }
-              className="rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs focus:border-sky-600 focus:outline-none"
+              className="tv-select py-1.5 text-xs"
             >
               <option value="">All outcomes</option>
               <option value="success">success</option>
@@ -471,52 +463,57 @@ export function AdminConsolePage() {
         </div>
 
         <div className="overflow-x-auto">
-          <table className="min-w-full divide-y divide-slate-200 text-left text-xs">
-            <thead className="bg-slate-50 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+          <table className="min-w-full divide-y divide-white/[0.06] text-left text-xs">
+            <thead className="bg-white/[0.02] text-[11px] font-semibold uppercase tracking-wider text-slate-400">
               <tr>
-                <th className="px-4 py-3">Seq</th>
-                <th className="px-4 py-3">Timestamp</th>
-                <th className="px-4 py-3">Action / Reason</th>
-                <th className="px-4 py-3">Actor</th>
-                <th className="px-4 py-3">Outcome</th>
-                <th className="px-4 py-3">Hash</th>
+                <th className="px-4 py-3.5">Seq</th>
+                <th className="px-4 py-3.5">Timestamp</th>
+                <th className="px-4 py-3.5">Action / Reason</th>
+                <th className="px-4 py-3.5">Actor</th>
+                <th className="px-4 py-3.5">Outcome</th>
+                <th className="px-4 py-3.5">Hash</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 bg-white">
+            <tbody className="divide-y divide-white/[0.05]">
               {events.map((evt) => (
-                <tr key={evt.eventId} className="hover:bg-slate-50">
-                  <td className="px-4 py-3 font-mono font-semibold text-slate-900">
+                <tr
+                  key={evt.eventId}
+                  className="transition hover:bg-white/[0.03]"
+                >
+                  <td className="px-4 py-3.5 font-mono font-semibold text-white">
                     #{evt.sequence}
                   </td>
-                  <td className="px-4 py-3 text-slate-500">
+                  <td className="px-4 py-3.5 text-slate-400">
                     {formatDateTime(evt.timestamp)}
                   </td>
-                  <td className="px-4 py-3">
-                    <p className="font-semibold text-slate-900">{evt.action}</p>
+                  <td className="px-4 py-3.5">
+                    <p className="font-semibold text-slate-100">{evt.action}</p>
                     {evt.reason && (
-                      <p className="text-[11px] text-slate-500">{evt.reason}</p>
+                      <p className="mt-0.5 text-[11px] text-slate-400">
+                        {evt.reason}
+                      </p>
                     )}
                   </td>
-                  <td className="px-4 py-3 text-slate-600">
+                  <td className="px-4 py-3.5 text-slate-400">
                     {evt.actorType} ·{" "}
-                    <span className="font-mono text-[11px]">
+                    <span className="font-mono text-[11px] text-slate-300">
                       {evt.actorId ? truncateHash(String(evt.actorId), 10) : "anon"}
                     </span>
                   </td>
-                  <td className="px-4 py-3">
+                  <td className="px-4 py-3.5">
                     <span
-                      className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                      className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ring-1 ring-inset ${
                         evt.outcome === "success"
-                          ? "bg-teal-50 text-teal-700"
+                          ? "bg-emerald-500/10 text-emerald-300 ring-emerald-500/25"
                           : evt.outcome === "denied"
-                            ? "bg-amber-50 text-amber-800"
-                            : "bg-red-50 text-red-700"
+                            ? "bg-amber-500/10 text-amber-300 ring-amber-500/25"
+                            : "bg-rose-500/10 text-rose-300 ring-rose-500/25"
                       }`}
                     >
                       {evt.outcome}
                     </span>
                   </td>
-                  <td className="px-4 py-3 font-mono text-[11px] text-slate-500">
+                  <td className="px-4 py-3.5 font-mono text-[11px] text-slate-400">
                     {truncateHash(evt.currentHash, 16)}
                   </td>
                 </tr>

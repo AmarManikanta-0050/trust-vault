@@ -385,7 +385,7 @@ function setupMockGridFsBucket() {
   };
 }
 
-async function registerVerifyAndLogin(app, store, { fullName, username, email }) {
+async function registerAndLogin(app, { fullName, username, email }) {
   const password = "Password123!";
   const regRes = await request(app).post("/api/auth/register").send({
     fullName,
@@ -395,9 +395,7 @@ async function registerVerifyAndLogin(app, store, { fullName, username, email })
     confirmPassword: password,
   });
   expect(regRes.status).toBe(201);
-
-  const dbUser = store.users.find((u) => u.email === email.toLowerCase());
-  dbUser.emailVerified = true;
+  expect(regRes.body.data.user.emailVerified).toBe(true);
 
   const loginRes = await request(app).post("/api/auth/login").send({
     email,
@@ -432,18 +430,18 @@ describe("PRD Section 17.9 End-to-End 3-User Security Scenario (Alice, Bob, Char
   it("executes full 20-step workflow: Alice (owner), Bob (view -> download -> revoked), Charlie (IDOR attacker), and Admin chain verification", async () => {
     const app = createApp({ gridFsBucket: mockGridFs.bucket });
 
-    // 1-3. Alice, Bob, and Charlie register, verify, and log in
-    const alice = await registerVerifyAndLogin(app, store, {
+    // 1-3. Alice, Bob, and Charlie register and log in immediately
+    const alice = await registerAndLogin(app, {
       fullName: "Alice Owner",
       username: "alice_e2e",
       email: "alice.e2e@trustvault.test",
     });
-    const bob = await registerVerifyAndLogin(app, store, {
+    const bob = await registerAndLogin(app, {
       fullName: "Bob Recipient",
       username: "bob_e2e",
       email: "bob.e2e@trustvault.test",
     });
-    const charlie = await registerVerifyAndLogin(app, store, {
+    const charlie = await registerAndLogin(app, {
       fullName: "Charlie Attacker",
       username: "charlie_e2e",
       email: "charlie.e2e@trustvault.test",

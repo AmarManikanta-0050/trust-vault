@@ -78,4 +78,85 @@ This file records every AI-assisted task completed in the TrustVault repository.
 - **What Was Generated:** Uninstalled `@aws-sdk/client-s3` and updated package description in `server/package.json`; updated `server/src/config/{environment.js,storage.js}`, `server/.env.example`, `server/src/services/storage.service.js` (`GridFSBucket` `trustvault_files` with `uploadPrivateObject`, `getPrivateObjectStream`, `deletePrivateObject`), `server/src/services/document.service.js`, `server/src/controllers/document.controller.js`, `server/src/routes/document.routes.js`, and `server/src/app.js`; replaced S3 mocks with an in-memory `GridFSBucket` test double across `server/src/tests/{documents.test.js,authorization.test.js,audit.test.js,e2eScenario.test.js}` and updated `server/src/tests/auth.test.js`; updated `client/src/pages/{LandingPage.jsx,MyDocumentsPage.jsx}`, `README.md`, `THREATS.md`, and `PROMPTS.md`.
 - **Flaws Caught:** `client/src/pages/LandingPage.jsx` and `client/src/pages/MyDocumentsPage.jsx` still displayed stale "Cloudflare R2" copy in user-facing descriptions, and a draft edit in `MyDocumentsPage.jsx` initially placed Markdown backticks inside JSX text (`(`\`trustvault_files\``)`), which would have rendered literal backticks.
 - **How It Was Fixed:** Updated `LandingPage.jsx` and `MyDocumentsPage.jsx` copy cleanly to reference private MongoDB GridFS (`trustvault_files`) without literal backticks, verified zero leftover `R2_` or `@aws-sdk` references in `server/`, re-ran `npm test` in `server/` (`36/36` passing across `6` test files), and re-ran `npm run build` in `client/`.
+- **Commit:** `e82c745`
+
+
+## 2026-12-08 — Pre-Deployment Cleanup of README.md and server/.env.example
+
+- **What Was Asked:** Perform a pre-deployment cleanup across `README.md` and `server/.env.example` without changing any working backend or frontend functionality: remove the `Pending Implementation` section from `README.md`, clarify immediate account activation without SMTP blocking under Authentication, ensure `server/.env.example` uses generic placeholders (`mongodb+srv://<username>:<password>@<cluster-url>/trustvault?retryWrites=true&w=majority`) with zero personal database usernames, cluster hosts, or credentials in tracked files, run `npm test` inside `server/`, and update `PROMPTS.md` per `AGENTS.md`.
+- **What Was Generated:** Restored/updated `server/.env.example` with generic `MONGODB_URI` placeholders, removed `### Pending Implementation` and refined `/api/auth/register` documentation in `README.md`, filled commit `e82c745` on the previous entry, and appended this entry to `PROMPTS.md`.
+- **Flaws Caught:** `server/.env.example` was marked deleted in the git working tree (and its `HEAD` copy at `e82c745` contained a personal Atlas username and cluster host in `MONGODB_URI`). No personal database usernames, cluster hosts, or credentials were present in any other tracked source, config, test, or doc files.
+- **How It Was Fixed:** Recreated `server/.env.example` using strictly generic placeholders (`<username>`, `<password>`, `<cluster-url>`), left `server/.env` untouched and ignored by `.gitignore`, verified tracked files across the repository, and re-ran `npm test` inside `server/`.
+- **Commit:** `[COMMIT_HASH]`
+
+
+## 2026-12-08 — Remove Email Verification Requirement Across Backend and Frontend
+
+- **What Was Asked:** Inspect both `client/` and `server/` and completely remove any email verification requirement, UI screen, banner, route check, or pending verification prompt so users can register, log in, search, share, and access documents immediately: ensure `POST /api/auth/register` sets `emailVerified: true` (active immediately), `requireVerified` does not block newly registered users, zero email-verification errors are returned anywhere, `client/src/` removes verification banners/badges/checks and takes newly registered users straight to their active workspace, remove `Pending Implementation` in `README.md`, run `server/` `npm test` and `client/` `npm run build`, and update `PROMPTS.md` / `THREATS.md` per `AGENTS.md`.
+- **What Was Generated:** Updated `server/src/models/User.js` (`emailVerified` default `true`), `server/src/services/auth.service.js` (`emailVerified: true` on registration), `server/src/middleware/requireVerified.js`, `server/src/services/{permission.service.js,user.service.js,share.service.js,admin.service.js}` to enforce `accountStatus === "active"` without any `EMAIL_NOT_VERIFIED` or `emailVerified !== true` blockers; updated `client/src/pages/RegisterPage.jsx` to log new signups straight into `/dashboard`; removed verification badges/banners/columns/copy from `client/src/layouts/DashboardLayout.jsx`, `client/src/pages/{DashboardPage.jsx,AdminConsolePage.jsx,LandingPage.jsx}`, and `client/src/components/ShareModal.jsx`; updated `server/src/tests/{models.test.js,auth.test.js,authorization.test.js,audit.test.js,e2eScenario.test.js}`; synchronized `README.md`, `THREATS.md`, and `PROMPTS.md`.
+- **Flaws Caught:** Previously, `auth.service.js` set `emailVerified: false` on registration while `requireVerified.js`, `permission.service.js`, `user.service.js`, `share.service.js`, and `admin.service.js` rejected `emailVerified !== true` with `403 EMAIL_NOT_VERIFIED` even though no email-verification endpoints or UI existed; additionally `RegisterPage.jsx` redirected to `/login?registered=1` instead of taking newly registered users straight into `/dashboard`, and `DashboardLayout.jsx` / `DashboardPage.jsx` / `AdminConsolePage.jsx` displayed `Unverified` badges, an amber verification warning banner, and conditional audit fetching on `user?.emailVerified`.
+- **How It Was Fixed:** Set `emailVerified: true` on registration and schema default, removed `emailVerified` blockers across middleware/services/user search/sharing while keeping `accountStatus === "active"` enforcement, updated `RegisterPage.jsx` to sign in and route straight to `/dashboard`, removed all verification UI states in `client/src/`, updated all server tests to verify immediate usability + `ACCOUNT_DISABLED` enforcement, and re-verified `server/` tests (`36/36`) and `client/` build.
+- **Commit:** `[COMMIT_HASH]`
+
+
+## 2026-12-08 — Redesign Enterprise SaaS Landing Page (client/src/pages/LandingPage.jsx)
+
+- **What Was Asked:** Redesign `client/src/pages/LandingPage.jsx` into a polished modern enterprise SaaS landing page (inspired by Linear, Stripe, and 1Password) without changing routes, auth logic, or API calls: sticky glassmorphic navbar (`Features`, `How It Works`, `Security`, `Sign In`, `Get Started`), balanced 2-column hero with product UI preview card (`Q4_Board_Financials.pdf — Private`, `Maya Lin — View Only`, `David Park — Can Download` + `Revoke` pill, and `Revoked access · 2s ago`), 3-column capabilities grid (`#features`), 3-step workflow strip (`#how-it-works`), bottom CTA banner, and minimal footer, removing all `G1`–`G5` and `MERN + MongoDB GridFS` copy; run `npm run build` inside `client/` and update `PROMPTS.md` per `AGENTS.md`.
+- **What Was Generated:** Rewrote `client/src/pages/LandingPage.jsx` preserving `useAuth()` and existing `/login`, `/register`, and `/dashboard` links; updated landing page summary in `README.md`; appended this entry to `PROMPTS.md`.
+- **Flaws Caught:** An initial Tailwind utility draft included `shadow-2xs`, which is a Tailwind v4 class unavailable in the project's Tailwind CSS v3.4 setup (`shadow-sm` is the valid v3 equivalent).
+- **How It Was Fixed:** Replaced `shadow-2xs` with `shadow-sm`, verified zero `G1`–`G5`, `MERN`, `MongoDB`, or `GridFS` strings remain in `LandingPage.jsx`, and ran `npm run build` inside `client/` to verify clean compilation.
+- **Commit:** `[COMMIT_HASH]`
+
+
+## 2026-12-08 — Simplify LandingPage.jsx to Minimal Glassmorphism Entry Screen
+
+- **What Was Asked:** Replace `client/src/pages/LandingPage.jsx` with a clean, responsive, mobile-first, high-contrast frosted-glass entry page strictly focused on entry actions (no marketing fluff, pricing tables, feature grids, placeholders, or email verification notices): `TrustVault` shield emblem, subtitle `'Confidential document sharing with server-enforced access control.'`, `Sign In` (`/login`) and `Create Account` (`/register`) buttons, and automatic redirect to `/dashboard` when authenticated in `AuthContext`.
+- **What Was Generated:** Rewrote `client/src/pages/LandingPage.jsx` with a simple frosted-glass centered card (`backdrop-blur-xl`), shield emblem, exact subtitle, `Sign In` / `Create Account` links, `loading` guard, and `<Navigate to="/dashboard" replace />` redirect when `user` is present; updated `README.md` landing page descriptions and appended this entry to `PROMPTS.md` per `AGENTS.md`.
+- **Flaws Caught:** Needed to read `loading` alongside `user` from `useAuth()` so authenticated sessions wait gracefully during initial `/auth/me` hydration and redirect directly to `/dashboard` without flashing the login/register card.
+- **How It Was Fixed:** Added `if (loading)` and `if (user) return <Navigate to="/dashboard" replace />` in `LandingPage.jsx`, kept all text minimal and free of fluff/verification notices, and verified `npm run build` inside `client/`.
+- **Commit:** `[COMMIT_HASH]`
+
+
+## 2026-12-08 — Remove Header Status Slogan and Dashboard Subtitle Copy
+
+- **What Was Asked:** Remove the two green-circled lines shown in the Dashboard screenshot (`Server-Enforced Session & Access Control` in the top header and `Private vault summary and recent security activity` under the Dashboard welcome heading) because they made the UI look repetitive/boring.
+- **What Was Generated:** Removed the top bar status line (`Server-Enforced Session & Access Control`) from `client/src/layouts/DashboardLayout.jsx` and the subtitle line (`Private vault summary and recent security activity`) from `client/src/pages/DashboardPage.jsx`; appended this entry to `PROMPTS.md` per `AGENTS.md`.
+- **Flaws Caught:** None observed.
+- **How It Was Fixed:** Removed both UI copy blocks cleanly while preserving the mobile navigation button, user email display, and dashboard header layout, then verified `npm run build` inside `client/`.
+- **Commit:** `[COMMIT_HASH]`
+
+
+## 2026-12-08 — Remove Storage Implementation Subtitle From My Documents Page
+
+- **What Was Asked:** Remove the green-circled subtitle line (`Files are private by default and stored in MongoDB GridFS (trustvault_files) with server-generated keys.`) shown under the `My Documents` heading.
+- **What Was Generated:** Removed that subtitle paragraph from `client/src/pages/MyDocumentsPage.jsx` and appended this entry to `PROMPTS.md` per `AGENTS.md`.
+- **Flaws Caught:** None observed.
+- **How It Was Fixed:** Deleted the helper subtitle while keeping the `My Documents` heading and upload/document list untouched, then verified `npm run build` inside `client/`.
+- **Commit:** `[COMMIT_HASH]`
+
+
+## 2026-12-08 — Remove Backend Permission Subtitle From Shared With Me Page
+
+- **What Was Asked:** Remove the green-circled subtitle line (`Permissions are re-checked on the backend for every preview and download.`) shown under the `Shared With Me` heading.
+- **What Was Generated:** Removed that subtitle paragraph from `client/src/pages/SharedWithMePage.jsx` and appended this entry to `PROMPTS.md` per `AGENTS.md`.
+- **Flaws Caught:** None observed.
+- **How It Was Fixed:** Deleted the helper subtitle while keeping the `Shared With Me` heading and active shared documents list intact, then verified `npm run build` inside `client/`.
+- **Commit:** `[COMMIT_HASH]`
+
+
+## 2026-12-08 — Remove Hash-Chain Subtitle From Audit Trail Page
+
+- **What Was Asked:** Remove the green-circled subtitle line (`Append-only SHA-256 hash-chained history for documents you own.`) shown under the `Audit Trail` heading.
+- **What Was Generated:** Removed that subtitle paragraph from `client/src/pages/AuditTrailPage.jsx` and appended this entry to `PROMPTS.md` per `AGENTS.md`.
+- **Flaws Caught:** None observed.
+- **How It Was Fixed:** Deleted the helper subtitle while keeping the `Audit Trail` heading, filter controls, and hash-chained event table intact, then verified `npm run build` inside `client/`.
+- **Commit:** `[COMMIT_HASH]`
+
+
+## 2026-12-08 — Complete UI Redesign to Midnight Obsidian & Emerald Glass Design System
+
+- **What Was Asked:** Redesign the entire `client/` UI across Landing, Login, Register, Dashboard, inner workspace pages, and modals under one cohesive design system (`Midnight Dark & Emerald Glass`, spacious layout without filler subtitles, preserving all routes, auth flows, and backend API integrations).
+- **What Was Generated:** Updated `client/index.html` (`Inter` + `JetBrains Mono`, dark root canvas), `client/tailwind.config.js` (`obsidian` palette & font families), `client/src/index.css` (`color-scheme: dark` and shared `.tv-card`, `.tv-input`, `.tv-select` tokens), `client/src/components/ProtectedRoute.jsx`, `client/src/layouts/DashboardLayout.jsx`, `client/src/pages/{LandingPage.jsx,LoginPage.jsx,RegisterPage.jsx,DashboardPage.jsx,MyDocumentsPage.jsx,SharedWithMePage.jsx,AuditTrailPage.jsx,AdminConsolePage.jsx}`, and `client/src/components/{PreviewModal.jsx,ShareModal.jsx}`; updated `README.md` and `PROMPTS.md` per `AGENTS.md`.
+- **Flaws Caught:** Native `<select>` dropdown popups and scrollbars on Windows default to light chrome unless `color-scheme: dark` is set at the `:root` level, and PDF/image document frames inside `PreviewModal` require a light inner surface so transparent or white-canvas documents remain readable against dark obsidian modals.
+- **How It Was Fixed:** Set `color-scheme: dark` in `client/src/index.css` alongside reusable dark form/card classes, preserved white document canvas styling for `<iframe>` / `<img>` previews inside the dark glass `PreviewModal`, removed template subtitles across workspace pages, and verified `npm run build` inside `client/`.
 - **Commit:** `[COMMIT_HASH]`

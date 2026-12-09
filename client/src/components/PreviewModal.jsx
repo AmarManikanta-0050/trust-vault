@@ -81,59 +81,59 @@ export function PreviewModal({ documentItem, onClose }) {
   if (!documentItem) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
-      <div className="flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xl">
-        <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3.5">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <Eye className="h-4 w-4 shrink-0 text-sky-600" />
-            <h3 className="truncate text-sm font-semibold text-slate-900">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-md">
+      <div className="flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-white/[0.1] bg-[#0D131F]/95 shadow-2xl shadow-black/70 backdrop-blur-2xl">
+        <div className="flex items-center justify-between border-b border-white/[0.08] px-5 py-4">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <Eye className="h-4 w-4 shrink-0 text-emerald-400" />
+            <h3 className="truncate text-sm font-semibold text-white">
               {documentItem.originalName}
             </h3>
-            <span className="rounded bg-slate-100 px-2 py-0.5 text-[11px] font-medium uppercase text-slate-600">
+            <span className="rounded-md border border-white/10 bg-white/[0.05] px-2 py-0.5 text-[11px] font-medium uppercase text-slate-300">
               {documentItem.extension}
             </span>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+            className="rounded-lg p-1.5 text-slate-400 transition hover:bg-white/[0.06] hover:text-white"
             aria-label="Close preview"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="flex-1 overflow-auto bg-slate-50 p-4">
+        <div className="flex-1 overflow-auto bg-[#070B12] p-4 sm:p-5">
           {loading && (
-            <div className="flex h-64 items-center justify-center text-sm text-slate-500">
-              Streaming private preview from TrustVault…
+            <div className="flex h-64 items-center justify-center text-sm text-slate-400">
+              Loading document preview…
             </div>
           )}
 
           {!loading && error && (
-            <div className="flex flex-col items-center justify-center rounded-lg border border-red-200 bg-red-50 p-8 text-center">
-              <AlertTriangle className="h-8 w-8 text-red-600" />
-              <p className="mt-3 text-sm font-semibold text-red-900">
+            <div className="flex flex-col items-center justify-center rounded-xl border border-rose-500/30 bg-rose-500/10 p-8 text-center">
+              <AlertTriangle className="h-8 w-8 text-rose-400" />
+              <p className="mt-3 text-sm font-semibold text-rose-100">
                 Preview Unavailable
               </p>
-              <p className="mt-1 text-xs text-red-700">{error}</p>
+              <p className="mt-1 text-xs text-rose-200">{error}</p>
             </div>
           )}
 
           {!loading && restrictedInfo && (
-            <div className="flex flex-col items-center justify-center rounded-lg border border-amber-200 bg-amber-50 p-8 text-center">
-              <Lock className="h-8 w-8 text-amber-600" />
-              <p className="mt-3 text-sm font-semibold text-amber-950">
+            <div className="flex flex-col items-center justify-center rounded-xl border border-amber-500/30 bg-amber-500/10 p-8 text-center">
+              <Lock className="h-8 w-8 text-amber-400" />
+              <p className="mt-3 text-sm font-semibold text-amber-100">
                 Restricted Office Document Preview (.{restrictedInfo.extension})
               </p>
-              <p className="mt-1.5 max-w-md text-xs text-amber-800">
+              <p className="mt-1.5 max-w-md text-xs text-amber-200/90">
                 {restrictedInfo.message}
               </p>
             </div>
           )}
 
           {!loading && !error && !restrictedInfo && textContent !== "" && (
-            <pre className="whitespace-pre-wrap break-words rounded-lg border border-slate-200 bg-white p-4 font-mono text-xs leading-relaxed text-slate-800">
+            <pre className="whitespace-pre-wrap break-words rounded-xl border border-white/[0.08] bg-[#0B101B] p-4 font-mono text-xs leading-relaxed text-slate-200">
               {textContent}
             </pre>
           )}
@@ -146,7 +146,7 @@ export function PreviewModal({ documentItem, onClose }) {
               <iframe
                 title={`Preview ${documentItem.originalName}`}
                 src={blobUrl}
-                className="h-[68vh] w-full rounded-lg border border-slate-200 bg-white"
+                className="h-[68vh] w-full rounded-xl border border-white/10 bg-white"
               />
             )}
 
@@ -159,7 +159,7 @@ export function PreviewModal({ documentItem, onClose }) {
                 <img
                   src={blobUrl}
                   alt={documentItem.originalName}
-                  className="max-h-[68vh] rounded-lg border border-slate-200 bg-white object-contain"
+                  className="max-h-[68vh] rounded-xl border border-white/10 bg-white object-contain"
                 />
               </div>
             )}

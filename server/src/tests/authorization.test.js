@@ -423,63 +423,69 @@ describe("Authorization Engine, Sharing, Streaming, and Revocation (G1–G4)", (
     vi.restoreAllMocks();
   });
 
-  it("enforces verified-only user search returning minimal fields while excluding self and disabled/unverified users", async () => {
+  it("enforces active-only user search returning minimal fields while excluding self and disabled users", async () => {
     const app = createApp({ gridFsBucket: mockGridFs.bucket });
 
     const alice = await createUserSession(app, store, {
       fullName: "Alice Owner",
       username: "alice_search",
       email: "alice.search@trustvault.test",
-      emailVerified: true,
     });
     await createUserSession(app, store, {
-      fullName: "Bob Verified",
-      username: "bob_verified",
+      fullName: "Bob Active",
+      username: "bob_active",
       email: "bob.search@trustvault.test",
-      emailVerified: true,
     });
-    await createUserSession(app, store, {
-      fullName: "Carol Unverified",
+    const carol = await createUserSession(app, store, {
+      fullName: "Carol Legacy Active",
       username: "carol_search",
       email: "carol.search@trustvault.test",
       emailVerified: false,
     });
-    const carol = store.users.find((u) => u.username === "carol_search");
-    await createUserSession(app, store, {
+    const dave = await createUserSession(app, store, {
       fullName: "Dave Disabled",
       username: "dave_disabled",
       email: "dave.search@trustvault.test",
-      emailVerified: true,
       accountStatus: "disabled",
     });
 
-    // Unverified user cannot search
-    const carolLoginCookie = (
-      await request(app).post("/api/auth/login").send({
-        email: carol.email,
-        password: "Password123!",
-      })
-    ).headers["set-cookie"][0];
-
-    const unverifiedSearch = await request(app)
+    // Legacy emailVerified: false active user is never blocked by EMAIL_NOT_VERIFIED
+    const carolSearch = await request(app)
       .get("/api/users/search?q=bob")
-      .set("Cookie", [carolLoginCookie]);
-    expect(unverifiedSearch.status).toBe(403);
-    expect(unverifiedSearch.body.code).toBe("EMAIL_NOT_VERIFIED");
+      .set("Cookie", [carol.cookie]);
+    expect(carolSearch.status).toBe(200);
+    expect(carolSearch.body.data.users).toHaveLength(1);
 
-    // Verified search returns only active, verified matches excluding self
+    // Disabled user is blocked even with an active cookie
+    const disabledSearch = await request(app)
+      .get("/api/users/search?q=bob")
+      .set("Cookie", [dave.cookie]);
+    expect(disabledSearch.status).toBe(403);
+    expect(disabledSearch.body.code).toBe("ACCOUNT_DISABLED");
+
+    // Active search returns active matches excluding self and disabled users
     const searchRes = await request(app)
       .get("/api/users/search?q=search")
       .set("Cookie", [alice.cookie]);
 
     expect(searchRes.status).toBe(200);
-    expect(searchRes.body.data.users).toHaveLength(1);
-    expect(searchRes.body.data.users[0]).toEqual({
-      _id: expect.any(String),
-      fullName: "Bob Verified",
-      username: "bob_verified",
-      email: "bob.search@trustvault.test",
-    });
+    expect(searchRes.body.data.users).toHaveLength(2);
+    expect(searchRes.body.data.users).toEqual(
+      expect.arrayContaining([
+        {
+          _id: expect.any(String),
+          fullName: "Bob Active",
+          username: "bob_active",
+          email: "bob.search@trustvault.test",
+        },
+        {
+          _id: expect.any(String),
+          fullName: "Carol Legacy Active",
+          username: "carol_search",
+          email: "carol.search@trustvault.test",
+        },
+      ])
+    );
     expect(searchRes.body.data.users[0].passwordHash).toBeUndefined();
     expect(searchRes.body.data.users[0].accountRole).toBeUndefined();
 
@@ -491,25 +497,23 @@ describe("Authorization Engine, Sharing, Streaming, and Revocation (G1–G4)", (
     expect(regexRes.body.data.users).toEqual([]);
   });
 
-  it("G1: blocks unauthenticated, unverified, disabled, and unshared IDOR access across metadata, preview, and download", async () => {
+  it("G1: blocks unauthenticated, disabled, and unshared IDOR access across metadata, preview, and download while allowing newly registered owners immediately", async () => {
     const app = createApp({ gridFsBucket: mockGridFs.bucket });
 
     const owner = await createUserSession(app, store, {
       fullName: "Owner One",
       username: "owner1",
       email: "owner1@trustvault.test",
-      emailVerified: true,
     });
     const stranger = await createUserSession(app, store, {
       fullName: "Stranger Two",
       username: "stranger2",
       email: "stranger2@trustvault.test",
-      emailVerified: true,
     });
-    const unverified = await createUserSession(app, store, {
-      fullName: "Unverified Three",
-      username: "unverified3",
-      email: "unverified3@trustvault.test",
+    const legacyActive = await createUserSession(app, store, {
+      fullName: "Legacy Active Three",
+      username: "legacy3",
+      email: "legacy3@trustvault.test",
       emailVerified: false,
     });
 
@@ -525,12 +529,12 @@ describe("Authorization Engine, Sharing, Streaming, and Revocation (G1–G4)", (
     expect((await request(app).get(`/api/documents/${docId}/preview`)).status).toBe(401);
     expect((await request(app).get(`/api/documents/${docId}/download`)).status).toBe(401);
 
-    // Unverified user rejected
-    const unverifiedMeta = await request(app)
+    // Unshared user (even with emailVerified: false) hits standard IDOR 403, never EMAIL_NOT_VERIFIED
+    const legacyMeta = await request(app)
       .get(`/api/documents/${docId}`)
-      .set("Cookie", [unverified.cookie]);
-    expect(unverifiedMeta.status).toBe(403);
-    expect(unverifiedMeta.body.code).toBe("EMAIL_NOT_VERIFIED");
+      .set("Cookie", [legacyActive.cookie]);
+    expect(legacyMeta.status).toBe(403);
+    expect(legacyMeta.body.code).toBe("FORBIDDEN");
 
     // Stranger (IDOR attempt) rejected on metadata, preview, download
     const idorMeta = await request(app)
@@ -842,19 +846,11 @@ describe("Authorization Engine, Sharing, Streaming, and Revocation (G1–G4)", (
       fullName: "Third User C",
       username: "userc",
       email: "userc@trustvault.test",
-      emailVerified: true,
-    });
-    const unverifiedUser = await createUserSession(app, store, {
-      fullName: "Unverified Four",
-      username: "unverified4",
-      email: "unverified4@trustvault.test",
-      emailVerified: false,
     });
     const disabledUser = await createUserSession(app, store, {
       fullName: "Disabled Five",
       username: "disabled5",
       email: "disabled5@trustvault.test",
-      emailVerified: true,
       accountStatus: "disabled",
     });
 
@@ -870,19 +866,12 @@ describe("Authorization Engine, Sharing, Streaming, and Revocation (G1–G4)", (
       .attach("file", PDF_BYTES, "doc-b.pdf");
     const docBId = docBRes.body.data.document.id;
 
-    // Self-share and unverified/disabled recipient share rejected
+    // Self-share and disabled recipient share rejected
     const selfShare = await request(app)
       .post(`/api/documents/${docAId}/shares`)
       .set("Cookie", [ownerA.cookie])
       .send({ email: ownerA.user.email, permission: "view" });
     expect(selfShare.status).toBe(400);
-
-    const unverifiedShare = await request(app)
-      .post(`/api/documents/${docAId}/shares`)
-      .set("Cookie", [ownerA.cookie])
-      .send({ email: unverifiedUser.user.email, permission: "view" });
-    expect(unverifiedShare.status).toBe(400);
-    expect(unverifiedShare.body.code).toBe("INVALID_RECIPIENT");
 
     const disabledShare = await request(app)
       .post(`/api/documents/${docAId}/shares`)

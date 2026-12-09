@@ -69,7 +69,7 @@ export function ShareModal({ documentItem, onClose, onUpdated }) {
   const handleGrantShare = async (e) => {
     e.preventDefault();
     if (!selectedUser) {
-      setError("Select a verified recipient from the search results.");
+      setError("Select a recipient from the search results.");
       return;
     }
 
@@ -121,21 +121,18 @@ export function ShareModal({ documentItem, onClose, onUpdated }) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
-      <div className="flex max-h-[90vh] w-full max-w-xl flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xl">
-        <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-md">
+      <div className="flex max-h-[90vh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-white/[0.1] bg-[#0D131F]/95 shadow-2xl shadow-black/70 backdrop-blur-2xl">
+        <div className="flex items-center justify-between border-b border-white/[0.08] px-5 py-4">
           <div className="min-w-0">
-            <h3 className="truncate text-sm font-semibold text-slate-900">
+            <h3 className="truncate text-sm font-semibold text-white">
               Manage Access: {documentItem.originalName}
             </h3>
-            <p className="text-xs text-slate-500">
-              Share with verified users or revoke permissions immediately.
-            </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"
+            className="rounded-lg p-1.5 text-slate-400 transition hover:bg-white/[0.06] hover:text-white"
             aria-label="Close share modal"
           >
             <X className="h-4 w-4" />
@@ -144,22 +141,25 @@ export function ShareModal({ documentItem, onClose, onUpdated }) {
 
         <div className="space-y-5 overflow-y-auto p-5">
           {error && (
-            <div className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700">
+            <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-xs font-medium text-rose-200">
               {error}
             </div>
           )}
           {notice && (
-            <div className="rounded-lg border border-teal-200 bg-teal-50 px-3.5 py-2.5 text-xs font-medium text-teal-800">
+            <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2.5 text-xs font-medium text-emerald-200">
               {notice}
             </div>
           )}
 
-          <form onSubmit={handleGrantShare} className="space-y-3 rounded-lg border border-slate-200 bg-slate-50 p-4">
-            <label className="block text-xs font-semibold text-slate-700">
-              Add Verified Recipient
+          <form
+            onSubmit={handleGrantShare}
+            className="space-y-3 rounded-2xl border border-white/[0.08] bg-white/[0.02] p-4"
+          >
+            <label className="block text-xs font-semibold text-slate-300">
+              Add Recipient
             </label>
             <div className="relative">
-              <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+              <Search className="pointer-events-none absolute left-3.5 top-2.5 h-4 w-4 text-slate-500" />
               <input
                 type="text"
                 value={query}
@@ -168,16 +168,16 @@ export function ShareModal({ documentItem, onClose, onUpdated }) {
                   setSelectedUser(null);
                 }}
                 placeholder="Search by email or username…"
-                className="w-full rounded-lg border border-slate-300 bg-white py-2 pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-sky-600 focus:outline-none focus:ring-1 focus:ring-sky-600"
+                className="tv-input py-2 pl-10 pr-3 text-sm"
               />
             </div>
 
             {searching && (
-              <p className="text-xs text-slate-500">Searching verified users…</p>
+              <p className="text-xs text-slate-400">Searching users…</p>
             )}
 
             {searchResults.length > 0 && !selectedUser && (
-              <ul className="max-h-40 divide-y divide-slate-200 overflow-y-auto rounded-lg border border-slate-200 bg-white">
+              <ul className="max-h-40 divide-y divide-white/[0.06] overflow-y-auto rounded-xl border border-white/10 bg-[#070B12]">
                 {searchResults.map((candidate) => (
                   <li key={candidate._id}>
                     <button
@@ -187,17 +187,19 @@ export function ShareModal({ documentItem, onClose, onUpdated }) {
                         setQuery(`${candidate.fullName} (${candidate.email})`);
                         setSearchResults([]);
                       }}
-                      className="flex w-full items-center justify-between px-3 py-2 text-left text-xs hover:bg-sky-50"
+                      className="flex w-full items-center justify-between px-3.5 py-2.5 text-left text-xs transition hover:bg-emerald-400/10"
                     >
                       <div>
-                        <p className="font-semibold text-slate-900">
+                        <p className="font-semibold text-white">
                           {candidate.fullName}
                         </p>
-                        <p className="text-slate-500">
+                        <p className="text-slate-400">
                           @{candidate.username} · {candidate.email}
                         </p>
                       </div>
-                      <span className="font-medium text-sky-600">Select</span>
+                      <span className="font-semibold text-emerald-300">
+                        Select
+                      </span>
                     </button>
                   </li>
                 ))}
@@ -208,7 +210,7 @@ export function ShareModal({ documentItem, onClose, onUpdated }) {
               <select
                 value={permission}
                 onChange={(e) => setPermission(e.target.value)}
-                className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-900 focus:border-sky-600 focus:outline-none"
+                className="tv-select flex-1"
               >
                 <option value="view">View Only (Preview allowed)</option>
                 <option value="download">Can Download (Preview + Original)</option>
@@ -217,7 +219,7 @@ export function ShareModal({ documentItem, onClose, onUpdated }) {
               <button
                 type="submit"
                 disabled={submitting || !selectedUser}
-                className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-slate-900 px-4 py-2 text-xs font-semibold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-400 px-4 py-2 text-xs font-semibold text-slate-950 shadow-sm shadow-emerald-500/20 transition hover:bg-emerald-300 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <UserPlus className="h-3.5 w-3.5" />
                 {submitting ? "Sharing…" : "Grant Access"}
@@ -226,29 +228,29 @@ export function ShareModal({ documentItem, onClose, onUpdated }) {
           </form>
 
           <div>
-            <h4 className="mb-2.5 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500">
-              <Shield className="h-3.5 w-3.5" />
+            <h4 className="mb-2.5 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-400">
+              <Shield className="h-3.5 w-3.5 text-emerald-400" />
               Active Recipients ({shares.length})
             </h4>
 
             {loadingShares ? (
-              <p className="text-xs text-slate-500">Loading active shares…</p>
+              <p className="text-xs text-slate-400">Loading active shares…</p>
             ) : shares.length === 0 ? (
-              <p className="rounded-lg border border-dashed border-slate-300 p-4 text-center text-xs text-slate-500">
+              <p className="rounded-xl border border-dashed border-white/[0.12] p-4 text-center text-xs text-slate-400">
                 This document is private. No active external shares.
               </p>
             ) : (
-              <div className="divide-y divide-slate-200 rounded-lg border border-slate-200">
+              <div className="divide-y divide-white/[0.06] rounded-xl border border-white/[0.08] bg-white/[0.02]">
                 {shares.map((share) => (
                   <div
                     key={share.id}
-                    className="flex flex-col gap-2.5 p-3 sm:flex-row sm:items-center sm:justify-between"
+                    className="flex flex-col gap-2.5 p-3.5 sm:flex-row sm:items-center sm:justify-between"
                   >
                     <div className="min-w-0">
-                      <p className="truncate text-xs font-semibold text-slate-900">
+                      <p className="truncate text-xs font-semibold text-white">
                         {share.recipient?.fullName || "Recipient"}
                       </p>
-                      <p className="truncate text-[11px] text-slate-500">
+                      <p className="truncate text-[11px] text-slate-400">
                         @{share.recipient?.username || share.recipientId} ·{" "}
                         {share.recipient?.email || ""}
                       </p>
@@ -260,7 +262,7 @@ export function ShareModal({ documentItem, onClose, onUpdated }) {
                         onChange={(e) =>
                           handleChangePermission(share.id, e.target.value)
                         }
-                        className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-800 focus:border-sky-600 focus:outline-none"
+                        className="tv-select py-1.5"
                         aria-label="Change share permission"
                       >
                         <option value="view">View Only</option>
@@ -270,7 +272,7 @@ export function ShareModal({ documentItem, onClose, onUpdated }) {
                       <button
                         type="button"
                         onClick={() => handleRevoke(share.id)}
-                        className="inline-flex items-center gap-1 rounded-md border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs font-semibold text-red-700 transition hover:bg-red-100"
+                        className="inline-flex items-center gap-1 rounded-lg border border-rose-500/30 bg-rose-500/10 px-2.5 py-1.5 text-xs font-semibold text-rose-300 transition hover:bg-rose-500/20"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                         Revoke

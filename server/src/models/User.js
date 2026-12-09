@@ -39,7 +39,7 @@ const userSchema = new mongoose.Schema(
     },
     emailVerified: {
       type: Boolean,
-      default: false,
+      default: true,
       required: true,
     },
     verificationTokenHash: {

@@ -73,23 +73,20 @@ export function AuditTrailPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-xl font-bold text-slate-900">Audit Trail</h1>
-        <p className="text-xs text-slate-500">
-          Append-only SHA-256 hash-chained history for documents you own.
-        </p>
-      </div>
+      <h1 className="text-2xl font-bold tracking-tight text-white">
+        Audit Trail
+      </h1>
 
       {error && (
-        <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-700">
+        <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-xs font-medium text-rose-200">
           {error}
         </div>
       )}
 
       {/* Filters */}
-      <div className="grid gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-3">
+      <div className="tv-card grid gap-4 p-4 sm:grid-cols-3">
         <div>
-          <label className="mb-1 flex items-center gap-1 text-[11px] font-semibold uppercase text-slate-500">
+          <label className="mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
             <Filter className="h-3 w-3" />
             Action
           </label>
@@ -98,7 +95,7 @@ export function AuditTrailPage() {
             onChange={(e) =>
               setFilters((prev) => ({ ...prev, action: e.target.value }))
             }
-            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 focus:border-sky-600 focus:outline-none"
+            className="tv-select w-full"
           >
             <option value="">All Actions</option>
             {AUDIT_ACTIONS.map((action) => (
@@ -110,7 +107,7 @@ export function AuditTrailPage() {
         </div>
 
         <div>
-          <label className="mb-1 block text-[11px] font-semibold uppercase text-slate-500">
+          <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-slate-400">
             Outcome
           </label>
           <select
@@ -118,7 +115,7 @@ export function AuditTrailPage() {
             onChange={(e) =>
               setFilters((prev) => ({ ...prev, outcome: e.target.value }))
             }
-            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 focus:border-sky-600 focus:outline-none"
+            className="tv-select w-full"
           >
             <option value="">All Outcomes</option>
             <option value="success">success</option>
@@ -128,7 +125,7 @@ export function AuditTrailPage() {
         </div>
 
         <div>
-          <label className="mb-1 block text-[11px] font-semibold uppercase text-slate-500">
+          <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-slate-400">
             Document
           </label>
           <select
@@ -136,7 +133,7 @@ export function AuditTrailPage() {
             onChange={(e) =>
               setFilters((prev) => ({ ...prev, documentId: e.target.value }))
             }
-            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 focus:border-sky-600 focus:outline-none"
+            className="tv-select w-full"
           >
             <option value="">All Owned Documents</option>
             {ownedDocs.map((doc) => (
@@ -149,76 +146,85 @@ export function AuditTrailPage() {
       </div>
 
       {/* Audit Table */}
-      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-        <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3.5">
+      <div className="tv-card overflow-hidden">
+        <div className="flex items-center justify-between border-b border-white/[0.07] px-5 py-4">
           <div className="flex items-center gap-2">
-            <History className="h-4 w-4 text-sky-600" />
-            <h2 className="text-sm font-semibold text-slate-900">
+            <History className="h-4 w-4 text-emerald-400" />
+            <h2 className="text-sm font-semibold text-white">
               Recorded Events ({pagination.total})
             </h2>
           </div>
-          <span className="text-[11px] text-slate-500">
+          <span className="text-[11px] font-medium text-slate-400">
             Page {pagination.page} of {pagination.totalPages}
           </span>
         </div>
 
         {loading ? (
-          <div className="p-6 text-xs text-slate-500">Loading audit events…</div>
+          <div className="p-6 text-xs text-slate-400">Loading audit events…</div>
         ) : events.length === 0 ? (
-          <div className="p-8 text-center text-xs text-slate-500">
+          <div className="p-8 text-center text-xs text-slate-400">
             No matching audit events found.
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-slate-200 text-left text-xs">
-              <thead className="bg-slate-50 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+            <table className="min-w-full divide-y divide-white/[0.06] text-left text-xs">
+              <thead className="bg-white/[0.02] text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                 <tr>
-                  <th className="px-4 py-3">Seq</th>
-                  <th className="px-4 py-3">Timestamp</th>
-                  <th className="px-4 py-3">Action</th>
-                  <th className="px-4 py-3">Actor</th>
-                  <th className="px-4 py-3">Outcome</th>
-                  <th className="px-4 py-3">Current Hash (SHA-256)</th>
+                  <th className="px-4 py-3.5">Seq</th>
+                  <th className="px-4 py-3.5">Timestamp</th>
+                  <th className="px-4 py-3.5">Action</th>
+                  <th className="px-4 py-3.5">Actor</th>
+                  <th className="px-4 py-3.5">Outcome</th>
+                  <th className="px-4 py-3.5">Current Hash (SHA-256)</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 bg-white">
+              <tbody className="divide-y divide-white/[0.05]">
                 {events.map((evt) => (
-                  <tr key={evt.eventId} className="hover:bg-slate-50">
-                    <td className="px-4 py-3 font-mono font-semibold text-slate-900">
+                  <tr
+                    key={evt.eventId}
+                    className="transition hover:bg-white/[0.03]"
+                  >
+                    <td className="px-4 py-3.5 font-mono font-semibold text-white">
                       #{evt.sequence}
                     </td>
-                    <td className="px-4 py-3 text-slate-500">
+                    <td className="px-4 py-3.5 text-slate-400">
                       {formatDateTime(evt.timestamp)}
                     </td>
-                    <td className="px-4 py-3">
-                      <p className="font-semibold text-slate-900">{evt.action}</p>
+                    <td className="px-4 py-3.5">
+                      <p className="font-semibold text-slate-100">
+                        {evt.action}
+                      </p>
                       {evt.reason && (
-                        <p className="text-[11px] text-slate-500">{evt.reason}</p>
+                        <p className="mt-0.5 text-[11px] text-slate-400">
+                          {evt.reason}
+                        </p>
                       )}
                     </td>
-                    <td className="px-4 py-3">
-                      <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-700">
+                    <td className="px-4 py-3.5">
+                      <span className="rounded-md border border-white/10 bg-white/[0.04] px-1.5 py-0.5 text-[11px] font-medium text-slate-300">
                         {evt.actorType}
                       </span>
-                      <p className="mt-0.5 font-mono text-[11px] text-slate-500">
-                        {evt.actorId ? truncateHash(String(evt.actorId), 10) : "anonymous"}
+                      <p className="mt-1 font-mono text-[11px] text-slate-400">
+                        {evt.actorId
+                          ? truncateHash(String(evt.actorId), 10)
+                          : "anonymous"}
                       </p>
                     </td>
-                    <td className="px-4 py-3">
+                    <td className="px-4 py-3.5">
                       <span
-                        className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                        className={`inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-semibold ring-1 ring-inset ${
                           evt.outcome === "success"
-                            ? "bg-teal-50 text-teal-700"
+                            ? "bg-emerald-500/10 text-emerald-300 ring-emerald-500/25"
                             : evt.outcome === "denied"
-                              ? "bg-amber-50 text-amber-800"
-                              : "bg-red-50 text-red-700"
+                              ? "bg-amber-500/10 text-amber-300 ring-amber-500/25"
+                              : "bg-rose-500/10 text-rose-300 ring-rose-500/25"
                         }`}
                       >
                         {evt.outcome}
                       </span>
                     </td>
                     <td
-                      className="px-4 py-3 font-mono text-[11px] text-slate-600"
+                      className="px-4 py-3.5 font-mono text-[11px] text-slate-400"
                       title={`prev: ${evt.previousHash}\ncurr: ${evt.currentHash}`}
                     >
                       {truncateHash(evt.currentHash, 18)}
@@ -231,12 +237,12 @@ export function AuditTrailPage() {
         )}
 
         {pagination.totalPages > 1 && (
-          <div className="flex items-center justify-end gap-2 border-t border-slate-200 px-5 py-3">
+          <div className="flex items-center justify-end gap-2 border-t border-white/[0.07] px-5 py-3.5">
             <button
               type="button"
               disabled={pagination.page <= 1}
               onClick={() => loadAudit(pagination.page - 1)}
-              className="rounded-md border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-40"
+              className="rounded-lg border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:bg-white/[0.08] disabled:cursor-not-allowed disabled:opacity-40"
             >
               Previous
             </button>
@@ -244,7 +250,7 @@ export function AuditTrailPage() {
               type="button"
               disabled={pagination.page >= pagination.totalPages}
               onClick={() => loadAudit(pagination.page + 1)}
-              className="rounded-md border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-40"
+              className="rounded-lg border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:bg-white/[0.08] disabled:cursor-not-allowed disabled:opacity-40"
             >
               Next
             </button>

@@ -150,9 +150,9 @@ export async function adminShareDocument({ admin, documentId, payload }) {
     );
   }
 
-  if (recipient.accountStatus !== "active" || recipient.emailVerified !== true) {
+  if (recipient.accountStatus !== "active") {
     throw new BadRequestError(
-      "Recipient account must be active and verified",
+      "Recipient account must be active",
       "INVALID_RECIPIENT"
     );
   }

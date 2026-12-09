@@ -6,8 +6,8 @@ export function ProtectedRoute({ requireAdmin = false }) {
 
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-50">
-        <div className="rounded-lg border border-slate-200 bg-white px-6 py-4 text-sm font-medium text-slate-600 shadow-sm">
+      <div className="flex min-h-screen items-center justify-center bg-[#06090F] px-4">
+        <div className="rounded-2xl border border-white/[0.1] bg-white/[0.04] px-6 py-4 text-sm font-medium text-slate-300 shadow-2xl shadow-black/50 backdrop-blur-xl">
           Verifying session…
         </div>
       </div>

@@ -119,20 +119,17 @@ export function MyDocumentsPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-xl font-bold text-slate-900">My Documents</h1>
-        <p className="text-xs text-slate-500">
-          Files are private by default and stored in MongoDB GridFS (trustvault_files) with server-generated keys.
-        </p>
-      </div>
+      <h1 className="text-2xl font-bold tracking-tight text-white">
+        My Documents
+      </h1>
 
       {error && (
-        <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-700">
+        <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-xs font-medium text-rose-200">
           {error}
         </div>
       )}
       {notice && (
-        <div className="rounded-lg border border-teal-200 bg-teal-50 px-4 py-3 text-xs font-medium text-teal-800">
+        <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-xs font-medium text-emerald-200">
           {notice}
         </div>
       )}
@@ -145,22 +142,24 @@ export function MyDocumentsPage() {
         }}
         onDragLeave={() => setDragActive(false)}
         onDrop={handleDrop}
-        className={`rounded-xl border-2 border-dashed p-6 text-center transition ${
+        className={`rounded-2xl border-2 border-dashed p-7 text-center transition ${
           dragActive
-            ? "border-sky-500 bg-sky-50"
-            : "border-slate-300 bg-white hover:border-slate-400"
+            ? "border-emerald-400 bg-emerald-400/10"
+            : "border-white/[0.12] bg-[#0D131F]/80 hover:border-white/25"
         }`}
       >
-        <UploadCloud className="mx-auto h-8 w-8 text-sky-600" />
-        <p className="mt-2 text-sm font-semibold text-slate-900">
+        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-emerald-400/20 bg-emerald-400/10 text-emerald-300">
+          <UploadCloud className="h-6 w-6" />
+        </div>
+        <p className="mt-3 text-sm font-semibold text-white">
           {uploading
             ? "Validating signature & uploading to private vault…"
             : "Drag and drop a file here, or choose from your computer"}
         </p>
-        <p className="mt-1 text-xs text-slate-500">
+        <p className="mt-1.5 text-xs text-slate-400">
           Allowed: {ALLOWED_EXTENSIONS.join(", ").toUpperCase()} · Max size: 10 MB
         </p>
-        <label className="mt-4 inline-flex cursor-pointer items-center gap-2 rounded-lg bg-slate-900 px-4 py-2 text-xs font-semibold text-white transition hover:bg-slate-800">
+        <label className="mt-5 inline-flex cursor-pointer items-center gap-2 rounded-xl bg-emerald-400 px-4 py-2 text-xs font-semibold text-slate-950 shadow-sm shadow-emerald-500/20 transition hover:bg-emerald-300">
           <input
             type="file"
             className="hidden"
@@ -177,55 +176,58 @@ export function MyDocumentsPage() {
       </div>
 
       {/* Owned Documents Table */}
-      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-        <div className="border-b border-slate-200 px-5 py-3.5">
-          <h2 className="text-sm font-semibold text-slate-900">
+      <div className="tv-card overflow-hidden">
+        <div className="border-b border-white/[0.07] px-5 py-4">
+          <h2 className="text-sm font-semibold text-white">
             Active Owned Documents ({documents.length})
           </h2>
         </div>
 
         {loading ? (
-          <div className="p-6 text-xs text-slate-500">Loading documents…</div>
+          <div className="p-6 text-xs text-slate-400">Loading documents…</div>
         ) : documents.length === 0 ? (
-          <div className="p-8 text-center text-xs text-slate-500">
+          <div className="p-8 text-center text-xs text-slate-400">
             No documents uploaded yet. Upload your first confidential file above.
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-slate-200 text-left text-xs">
-              <thead className="bg-slate-50 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+            <table className="min-w-full divide-y divide-white/[0.06] text-left text-xs">
+              <thead className="bg-white/[0.02] text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                 <tr>
-                  <th className="px-5 py-3">Document</th>
-                  <th className="px-4 py-3">Type &amp; Size</th>
-                  <th className="px-4 py-3">SHA-256</th>
-                  <th className="px-4 py-3">Uploaded</th>
-                  <th className="px-5 py-3 text-right">Actions</th>
+                  <th className="px-5 py-3.5">Document</th>
+                  <th className="px-4 py-3.5">Type &amp; Size</th>
+                  <th className="px-4 py-3.5">SHA-256</th>
+                  <th className="px-4 py-3.5">Uploaded</th>
+                  <th className="px-5 py-3.5 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 bg-white">
+              <tbody className="divide-y divide-white/[0.05]">
                 {documents.map((doc) => (
-                  <tr key={doc.id} className="hover:bg-slate-50">
+                  <tr
+                    key={doc.id}
+                    className="transition hover:bg-white/[0.03]"
+                  >
                     <td className="px-5 py-3.5">
                       <div className="flex items-center gap-2.5">
-                        <FileText className="h-4 w-4 shrink-0 text-sky-600" />
-                        <span className="font-semibold text-slate-900">
+                        <FileText className="h-4 w-4 shrink-0 text-sky-400" />
+                        <span className="font-semibold text-slate-100">
                           {doc.originalName}
                         </span>
                       </div>
                     </td>
-                    <td className="px-4 py-3.5 text-slate-600">
-                      <span className="mr-2 rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium uppercase">
+                    <td className="px-4 py-3.5 text-slate-400">
+                      <span className="mr-2 rounded-md border border-white/10 bg-white/[0.04] px-1.5 py-0.5 text-[11px] font-medium uppercase text-slate-300">
                         {doc.extension}
                       </span>
                       {formatBytes(doc.fileSize)}
                     </td>
                     <td
-                      className="px-4 py-3.5 font-mono text-[11px] text-slate-500"
+                      className="px-4 py-3.5 font-mono text-[11px] text-slate-400"
                       title={doc.checksum}
                     >
                       {truncateHash(doc.checksum, 12)}
                     </td>
-                    <td className="px-4 py-3.5 text-slate-500">
+                    <td className="px-4 py-3.5 text-slate-400">
                       {formatDateTime(doc.uploadedAt)}
                     </td>
                     <td className="px-5 py-3.5">
@@ -233,7 +235,7 @@ export function MyDocumentsPage() {
                         <button
                           type="button"
                           onClick={() => setPreviewDoc(doc)}
-                          className="inline-flex items-center gap-1 rounded-md border border-slate-200 px-2.5 py-1.5 font-medium text-slate-700 hover:bg-slate-100"
+                          className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-1.5 font-medium text-slate-200 transition hover:bg-white/[0.08] hover:text-white"
                         >
                           <Eye className="h-3.5 w-3.5" />
                           Preview
@@ -241,7 +243,7 @@ export function MyDocumentsPage() {
                         <button
                           type="button"
                           onClick={() => handleDownload(doc)}
-                          className="inline-flex items-center gap-1 rounded-md border border-slate-200 px-2.5 py-1.5 font-medium text-slate-700 hover:bg-slate-100"
+                          className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-1.5 font-medium text-slate-200 transition hover:bg-white/[0.08] hover:text-white"
                         >
                           <Download className="h-3.5 w-3.5" />
                           Download
@@ -249,7 +251,7 @@ export function MyDocumentsPage() {
                         <button
                           type="button"
                           onClick={() => setShareDoc(doc)}
-                          className="inline-flex items-center gap-1 rounded-md border border-sky-200 bg-sky-50 px-2.5 py-1.5 font-semibold text-sky-700 hover:bg-sky-100"
+                          className="inline-flex items-center gap-1 rounded-lg border border-sky-500/30 bg-sky-500/10 px-2.5 py-1.5 font-semibold text-sky-300 transition hover:bg-sky-500/20"
                         >
                           <Share2 className="h-3.5 w-3.5" />
                           Share
@@ -257,7 +259,7 @@ export function MyDocumentsPage() {
                         <button
                           type="button"
                           onClick={() => handleDelete(doc)}
-                          className="inline-flex items-center gap-1 rounded-md border border-red-200 bg-red-50 px-2.5 py-1.5 font-semibold text-red-700 hover:bg-red-100"
+                          className="inline-flex items-center gap-1 rounded-lg border border-rose-500/30 bg-rose-500/10 px-2.5 py-1.5 font-semibold text-rose-300 transition hover:bg-rose-500/20"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                           Delete

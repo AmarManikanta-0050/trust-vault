@@ -426,7 +426,6 @@ async function createVerifiedUser(
   });
 
   const dbUser = store.users.find((u) => u.email === email.toLowerCase());
-  dbUser.emailVerified = true;
   dbUser.accountRole = role;
 
   const loginRes = await request(app).post("/api/auth/login").send({

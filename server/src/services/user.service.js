@@ -20,7 +20,6 @@ export async function searchVerifiedUsers({ currentUser, query }) {
   const matches = await User.find({
     _id: { $ne: currentUser._id },
     accountStatus: "active",
-    emailVerified: true,
     $or: [{ email: pattern }, { username: pattern }],
   })
     .select("_id fullName username email")

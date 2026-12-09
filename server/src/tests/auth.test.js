@@ -154,7 +154,7 @@ describe("Authentication API, Session Revocation, Rate Limiting, and Error Handl
     expect(res.status).toBe(201);
     expect(res.body.success).toBe(true);
     expect(res.body.data.user.accountRole).toBe("user");
-    expect(res.body.data.user.emailVerified).toBe(false);
+    expect(res.body.data.user.emailVerified).toBe(true);
     expect(res.body.data.user.accountStatus).toBe("active");
     expect(res.body.data.user.username).toBe("alicetester");
     expect(res.body.data.user.email).toBe("alice@test.com");
@@ -196,7 +196,7 @@ describe("Authentication API, Session Revocation, Rate Limiting, and Error Handl
     expect(duplicate.body.code).toBe("CONFLICT");
   });
 
-  it("allows newly registered unverified users to log in immediately using HttpOnly SameSite=Lax cookies", async () => {
+  it("allows newly registered users to log in immediately using HttpOnly SameSite=Lax cookies", async () => {
     const app = createApp();
 
     await request(app).post("/api/auth/register").send({
