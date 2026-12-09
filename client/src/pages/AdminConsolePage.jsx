@@ -160,7 +160,7 @@ export function AdminConsolePage() {
           type="button"
           onClick={handleVerifyChain}
           disabled={verifying}
-          className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-400 px-4 py-2.5 text-xs font-semibold text-slate-950 shadow-sm shadow-emerald-500/20 transition hover:bg-emerald-300 disabled:opacity-60"
+          className="tv-btn-primary"
         >
           <ShieldCheck className="h-4 w-4" />
           {verifying ? "Verifying Chain…" : "Verify Audit Chain Integrity"}

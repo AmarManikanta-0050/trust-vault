@@ -3,7 +3,11 @@ import { Link } from "react-router-dom";
 import { ArrowUpRight, FileText, History, Share2, Upload } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { auditApi, documentApi, getApiErrorMessage } from "../services/api";
-import { formatBytes, formatDateTime } from "../utils/formatters";
+import {
+  formatBytes,
+  formatDateTime,
+  getFileAccentClass,
+} from "../utils/formatters";
 
 export function DashboardPage() {
   const { user } = useAuth();
@@ -58,23 +62,21 @@ export function DashboardPage() {
       value: ownedDocs.length,
       icon: FileText,
       to: "/documents",
-      accent: "bg-sky-500/10 text-sky-300 ring-1 ring-inset ring-sky-500/25",
+      accent: "border-sky-400/25 bg-sky-500/10 text-sky-300",
     },
     {
       label: "Shared With Me",
       value: sharedDocs.length,
       icon: Share2,
       to: "/shared",
-      accent:
-        "bg-emerald-500/10 text-emerald-300 ring-1 ring-inset ring-emerald-500/25",
+      accent: "border-emerald-400/25 bg-emerald-500/10 text-emerald-300",
     },
     {
       label: "Recent Audit Events",
       value: recentEvents.length,
       icon: History,
       to: "/audit",
-      accent:
-        "bg-white/[0.06] text-slate-200 ring-1 ring-inset ring-white/[0.12]",
+      accent: "border-indigo-400/25 bg-indigo-500/10 text-indigo-300",
     },
   ];
 
@@ -85,10 +87,7 @@ export function DashboardPage() {
           Welcome back, {user?.fullName}
         </h1>
 
-        <Link
-          to="/documents"
-          className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-400 px-4 py-2.5 text-xs font-semibold text-slate-950 shadow-sm shadow-emerald-500/20 transition hover:bg-emerald-300"
-        >
+        <Link to="/documents" className="tv-btn-primary">
           <Upload className="h-3.5 w-3.5" />
           Upload Document
         </Link>
@@ -107,14 +106,14 @@ export function DashboardPage() {
             <Link
               key={item.label}
               to={item.to}
-              className="tv-card group p-5 transition duration-200 hover:-translate-y-0.5 hover:border-white/[0.16]"
+              className="tv-card group p-5 transition duration-200 hover:-translate-y-0.5 hover:border-emerald-400/30"
             >
               <div className="flex items-center justify-between">
                 <span className="text-xs font-medium text-slate-400">
                   {item.label}
                 </span>
                 <div
-                  className={`flex h-9 w-9 items-center justify-center rounded-xl ${item.accent}`}
+                  className={`flex h-9 w-9 items-center justify-center rounded-xl border ${item.accent}`}
                 >
                   <Icon className="h-4 w-4" />
                 </div>
@@ -152,18 +151,27 @@ export function DashboardPage() {
               {ownedDocs.slice(0, 5).map((doc) => (
                 <li
                   key={doc.id}
-                  className="flex items-center justify-between py-3 text-xs"
+                  className="flex items-center justify-between gap-3 py-3 text-xs"
                 >
-                  <div className="min-w-0 pr-3">
-                    <p className="truncate font-semibold text-slate-100">
-                      {doc.originalName}
-                    </p>
-                    <p className="mt-0.5 text-[11px] text-slate-400">
-                      {formatBytes(doc.fileSize)} ·{" "}
-                      {formatDateTime(doc.uploadedAt)}
-                    </p>
+                  <div className="flex min-w-0 items-center gap-3">
+                    <div
+                      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border ${getFileAccentClass(
+                        doc.extension
+                      )}`}
+                    >
+                      <FileText className="h-4 w-4" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="truncate font-semibold text-slate-100">
+                        {doc.originalName}
+                      </p>
+                      <p className="mt-0.5 text-[11px] text-slate-400">
+                        {formatBytes(doc.fileSize)} ·{" "}
+                        {formatDateTime(doc.uploadedAt)}
+                      </p>
+                    </div>
                   </div>
-                  <span className="shrink-0 rounded-lg border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[11px] font-medium uppercase text-slate-300">
+                  <span className="shrink-0 rounded-md border border-white/10 bg-white/[0.05] px-2.5 py-1 text-[11px] font-semibold uppercase text-slate-300">
                     {doc.extension}
                   </span>
                 </li>
@@ -209,12 +217,12 @@ export function DashboardPage() {
                     </p>
                   </div>
                   <span
-                    className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ring-1 ring-inset ${
+                    className={`shrink-0 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
                       evt.outcome === "success"
-                        ? "bg-emerald-500/10 text-emerald-300 ring-emerald-500/25"
+                        ? "border-emerald-400/30 bg-emerald-500/10 text-emerald-300"
                         : evt.outcome === "denied"
-                          ? "bg-amber-500/10 text-amber-300 ring-amber-500/25"
-                          : "bg-rose-500/10 text-rose-300 ring-rose-500/25"
+                          ? "border-amber-400/30 bg-amber-500/10 text-amber-300"
+                          : "border-rose-400/30 bg-rose-500/10 text-rose-300"
                     }`}
                   >
                     {evt.outcome}

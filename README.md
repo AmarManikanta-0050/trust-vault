@@ -82,9 +82,9 @@ See [THREATS.md](THREATS.md) for threat scenarios, code mitigations, and test ev
   - Centralized `notFoundHandler` and `errorHandler` returning normalized JSON errors (`413` for `>10 MB`, `415` for unsupported/spoofed types, `503` for storage outages) without stack traces, DB URIs, filesystem paths, or secrets.
   - Security headers (`helmet` with `Cross-Origin-Resource-Policy: cross-origin`), strict exact-origin CORS (`CLIENT_URL` plus normalized default origins `https://trust-vault-tawny.vercel.app` and `http://localhost:5173`, `OPTIONS` `204`), and `GET /api/health`.
 
-- **Frontend Application (`client/`, React + Vite + Tailwind CSS — Midnight Obsidian & Emerald Glass Theme):**
-  - **Public Pages:** Minimal dark-glass entry Landing page (`TrustVault` emblem, `"Confidential document sharing with server-enforced access control."`, `Sign In` / `Create Account` actions, and automatic `/dashboard` redirect for signed-in users), Register page (`POST /api/auth/register` followed by automatic session sign-in straight into `/dashboard`), and Login page (`POST /api/auth/login`) with clean, secret-safe error feedback.
-  - **Dashboard & Navigation Layout:** Responsive desktop sidebar and mobile drawer (`DashboardLayout`), summary counts (owned docs, shared with me, recent uploads, recent audit activity), and conditional Admin Console link (`user.accountRole === "admin"`).
+- **Frontend Application (`client/`, React + Vite + Tailwind CSS — Luminous Obsidian Grid & Emerald Glass Theme):**
+  - **Public Pages:** Minimal dark-glass entry Landing page (`TRUSTVAULT` emblem, `"Confidential document sharing with server-enforced access control."`, `Sign In` / `Create Account` actions, and automatic `/dashboard` redirect for signed-in users), Register page (`POST /api/auth/register` followed by automatic session sign-in straight into `/dashboard`), and Login page (`POST /api/auth/login`) with clean, secret-safe error feedback.
+  - **Dashboard & Navigation Layout:** Responsive desktop sidebar (`TRUSTVAULT` header, luminous emerald active pill, circular avatar profile card, rose-accent `Sign Out`) and mobile drawer (`DashboardLayout`), grid backdrop with top-lit obsidian glass cards, summary counts (owned docs, shared with me, recent audit events), and conditional Admin Console link (`user.accountRole === "admin"`).
   - **My Documents Page:** Drag-and-drop/file upload dropzone (validating the 12-extension allowlist and `10 MB` cap), active document list, inline `PreviewModal` (rendering PDFs, images, and safe escaped text via `/api/documents/:id/preview` and showing a restricted notice for Office formats), Download button, Soft-Delete button, and `ShareModal` (active user search, `view`/`download` grant, inline permission toggle, and immediate revoke).
   - **Shared With Me Page:** Lists shared documents with owner details (`owner` populated by `GET /api/documents/shared`), `View Only` / `Can Download` badges, inline Preview for all recipients, disabled Download state for `view`-only grants, and graceful handling of backend `403` errors.
   - **Audit Trail Page:** Filterable (`action`, `outcome`, `documentId`) paginated owner audit history displaying sequence numbers, timestamps, actors, and SHA-256 hashes.
@@ -136,7 +136,7 @@ trust-vault/
 │       ├── services/
 │       │   └── api.js                  # Axios client (withCredentials: true) & typed API helpers
 │       └── utils/
-│           └── formatters.js           # Client file validation, byte/date formatters, hash truncation
+│           └── formatters.js           # Client file validation, byte/date formatters, hash truncation & icon accents
 └── server/
     ├── .env.example                    # Required backend environment variable template
     ├── package.json                    # Backend dependencies and scripts

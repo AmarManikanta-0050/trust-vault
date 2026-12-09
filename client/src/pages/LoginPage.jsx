@@ -37,24 +37,15 @@ export function LoginPage() {
   };
 
   return (
-    <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[#06090F] px-4 py-12">
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -left-24 top-0 h-72 w-72 rounded-full bg-emerald-500/10 blur-3xl"
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute bottom-0 right-0 h-72 w-72 rounded-full bg-sky-500/10 blur-3xl"
-      />
-
-      <div className="relative z-10 w-full max-w-md rounded-3xl border border-white/[0.1] bg-white/[0.04] p-7 shadow-2xl shadow-black/60 backdrop-blur-2xl sm:p-8">
+    <div className="tv-grid-bg relative flex min-h-screen items-center justify-center overflow-hidden px-4 py-12">
+      <div className="tv-card relative z-10 w-full max-w-md p-7 sm:p-8">
         <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-emerald-400/25 bg-emerald-400/10 text-emerald-300">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-emerald-400/30 bg-emerald-400/10 text-emerald-300 shadow-[0_0_16px_-3px_rgba(52,211,153,0.45)]">
             <ShieldCheck className="h-5 w-5" />
           </div>
           <div>
             <h1 className="text-lg font-bold tracking-tight text-white">
-              Sign in to TrustVault
+              Sign in to TRUST<span className="text-emerald-400">VAULT</span>
             </h1>
             <p className="text-xs text-slate-400">Access your encrypted workspace</p>
           </div>
@@ -111,7 +102,7 @@ export function LoginPage() {
           <button
             type="submit"
             disabled={submitting}
-            className="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-400 px-4 py-2.5 text-sm font-semibold text-slate-950 shadow-sm shadow-emerald-500/20 transition hover:bg-emerald-300 disabled:cursor-not-allowed disabled:opacity-60"
+            className="tv-btn-primary mt-2 w-full py-2.5 text-sm"
           >
             {submitting ? "Signing in…" : "Sign In"}
             {!submitting && <ArrowRight className="h-4 w-4" />}

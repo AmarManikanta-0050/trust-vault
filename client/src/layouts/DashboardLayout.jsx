@@ -42,6 +42,17 @@ export function DashboardLayout() {
     .charAt(0)
     .toUpperCase();
 
+  const renderBrand = () => (
+    <div className="flex items-center gap-2.5">
+      <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-emerald-400/30 bg-emerald-400/10 text-emerald-300 shadow-[0_0_16px_-3px_rgba(52,211,153,0.45)]">
+        <ShieldCheck className="h-4 w-4" />
+      </div>
+      <span className="text-sm font-bold tracking-wider uppercase text-white">
+        TRUST<span className="text-emerald-400">VAULT</span>
+      </span>
+    </div>
+  );
+
   const renderNavLinks = (onNavigate) => (
     <nav className="space-y-1.5 px-3 py-5">
       {navItems.map((item) => {
@@ -54,13 +65,23 @@ export function DashboardLayout() {
             className={({ isActive }) =>
               `group flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition ${
                 isActive
-                  ? "bg-emerald-400/10 text-emerald-300 ring-1 ring-inset ring-emerald-400/20 shadow-sm"
-                  : "text-slate-400 hover:bg-white/[0.04] hover:text-slate-100"
+                  ? "border border-emerald-400/35 bg-gradient-to-r from-emerald-500/25 via-emerald-500/10 to-transparent text-white shadow-[0_0_24px_-6px_rgba(52,211,153,0.45)]"
+                  : "border border-transparent text-slate-400 hover:bg-white/[0.04] hover:text-slate-100"
               }`
             }
           >
-            <Icon className="h-4 w-4 shrink-0 transition group-hover:text-emerald-300" />
-            <span>{item.label}</span>
+            {({ isActive }) => (
+              <>
+                <Icon
+                  className={`h-4 w-4 shrink-0 transition ${
+                    isActive
+                      ? "text-emerald-300"
+                      : "text-slate-400 group-hover:text-emerald-300"
+                  }`}
+                />
+                <span>{item.label}</span>
+              </>
+            )}
           </NavLink>
         );
       })}
@@ -68,10 +89,10 @@ export function DashboardLayout() {
   );
 
   const renderUserCard = () => (
-    <div className="border-t border-white/[0.07] p-4">
-      <div className="rounded-2xl border border-white/[0.07] bg-white/[0.03] p-3.5">
+    <div className="border-t border-white/[0.06] p-4">
+      <div className="tv-card p-3.5">
         <div className="flex items-center gap-3">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-400/15 text-xs font-bold text-emerald-300 ring-1 ring-inset ring-emerald-400/25">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-emerald-400/40 bg-emerald-500/15 text-sm font-bold text-emerald-300 shadow-[0_0_16px_rgba(52,211,153,0.2)]">
             {userInitial}
           </div>
           <div className="min-w-0">
@@ -83,17 +104,24 @@ export function DashboardLayout() {
             </p>
           </div>
         </div>
-        <div className="mt-3 flex flex-wrap gap-1.5">
-          <span className="inline-flex items-center rounded-full bg-sky-500/10 px-2 py-0.5 text-[11px] font-medium text-sky-300 ring-1 ring-inset ring-sky-500/25">
+        <div className="mt-3 flex flex-wrap items-center gap-1.5">
+          <span className="inline-flex items-center rounded-full border border-indigo-400/25 bg-indigo-500/10 px-2.5 py-0.5 text-[11px] font-medium text-indigo-200">
             {user?.accountRole}
           </span>
           <span
-            className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset ${
+            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${
               user?.accountStatus === "active"
-                ? "bg-emerald-500/10 text-emerald-300 ring-emerald-500/25"
-                : "bg-rose-500/10 text-rose-300 ring-rose-500/25"
+                ? "border-emerald-400/30 bg-emerald-500/10 text-emerald-300"
+                : "border-rose-400/30 bg-rose-500/10 text-rose-300"
             }`}
           >
+            <span
+              className={`h-1.5 w-1.5 rounded-full ${
+                user?.accountStatus === "active"
+                  ? "bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.8)]"
+                  : "bg-rose-400"
+              }`}
+            />
             {user?.accountStatus === "active" ? "Active" : user?.accountStatus}
           </span>
         </div>
@@ -102,7 +130,7 @@ export function DashboardLayout() {
       <button
         type="button"
         onClick={handleLogout}
-        className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-xs font-semibold text-slate-300 transition hover:border-white/20 hover:bg-white/[0.07] hover:text-white"
+        className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-rose-500/35 bg-rose-500/[0.06] px-3 py-2 text-xs font-semibold text-rose-300 transition hover:border-rose-400/55 hover:bg-rose-500/15 hover:text-rose-200"
       >
         <LogOut className="h-3.5 w-3.5" />
         Sign Out
@@ -111,16 +139,11 @@ export function DashboardLayout() {
   );
 
   return (
-    <div className="relative flex min-h-screen bg-[#06090F] text-slate-100">
+    <div className="tv-grid-bg relative flex min-h-screen text-slate-100">
       {/* Desktop Sidebar */}
-      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r border-white/[0.07] bg-[#0A0F1A]/95 backdrop-blur-xl lg:flex">
-        <div className="flex h-16 items-center gap-3 border-b border-white/[0.07] px-5">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-emerald-400/25 bg-emerald-400/10 text-emerald-300">
-            <ShieldCheck className="h-5 w-5" />
-          </div>
-          <span className="text-sm font-bold tracking-tight text-white">
-            TrustVault
-          </span>
+      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r border-white/[0.06] bg-[#070B12]/90 backdrop-blur-xl lg:flex">
+        <div className="flex h-16 items-center border-b border-white/[0.06] px-5">
+          {renderBrand()}
         </div>
 
         <div className="flex-1 overflow-y-auto">{renderNavLinks()}</div>
@@ -135,14 +158,9 @@ export function DashboardLayout() {
             className="fixed inset-0 bg-black/75 backdrop-blur-sm"
             onClick={() => setMobileOpen(false)}
           />
-          <div className="relative z-50 flex w-64 flex-col border-r border-white/[0.08] bg-[#0A0F1A] shadow-2xl">
-            <div className="flex h-16 items-center justify-between border-b border-white/[0.07] px-4">
-              <div className="flex items-center gap-2.5">
-                <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-emerald-400/25 bg-emerald-400/10 text-emerald-300">
-                  <ShieldCheck className="h-4 w-4" />
-                </div>
-                <span className="text-sm font-bold text-white">TrustVault</span>
-              </div>
+          <div className="relative z-50 flex w-64 flex-col border-r border-white/[0.08] bg-[#070B12] shadow-2xl">
+            <div className="flex h-16 items-center justify-between border-b border-white/[0.06] px-4">
+              {renderBrand()}
               <button
                 type="button"
                 onClick={() => setMobileOpen(false)}
@@ -162,7 +180,7 @@ export function DashboardLayout() {
 
       {/* Main Content */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-white/[0.07] bg-[#06090F]/80 px-4 backdrop-blur-xl sm:px-6">
+        <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-white/[0.06] bg-[#060A11]/70 px-4 backdrop-blur-xl sm:px-6">
           <div className="flex items-center gap-3">
             <button
               type="button"
@@ -174,7 +192,8 @@ export function DashboardLayout() {
             </button>
           </div>
           <div className="flex items-center gap-3">
-            <span className="hidden rounded-full border border-white/[0.08] bg-white/[0.03] px-3 py-1 text-xs font-medium text-slate-300 sm:inline-flex">
+            <span className="hidden items-center gap-2 rounded-full border border-white/10 bg-[#0B121D]/90 px-3.5 py-1.5 text-xs font-medium text-slate-200 shadow-sm sm:inline-flex">
+              <span className="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.85)]" />
               {user?.email}
             </span>
           </div>

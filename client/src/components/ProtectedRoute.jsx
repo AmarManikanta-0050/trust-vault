@@ -6,8 +6,8 @@ export function ProtectedRoute({ requireAdmin = false }) {
 
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#06090F] px-4">
-        <div className="rounded-2xl border border-white/[0.1] bg-white/[0.04] px-6 py-4 text-sm font-medium text-slate-300 shadow-2xl shadow-black/50 backdrop-blur-xl">
+      <div className="tv-grid-bg flex min-h-screen items-center justify-center px-4">
+        <div className="tv-card px-6 py-4 text-sm font-medium text-slate-300">
           Verifying session…
         </div>
       </div>

@@ -6,7 +6,11 @@ import {
   getApiErrorMessage,
   parseBlobError,
 } from "../services/api";
-import { formatBytes, formatDateTime } from "../utils/formatters";
+import {
+  formatBytes,
+  formatDateTime,
+  getFileAccentClass,
+} from "../utils/formatters";
 
 export function SharedWithMePage() {
   const [documents, setDocuments] = useState([]);
@@ -102,7 +106,13 @@ export function SharedWithMePage() {
                     >
                       <td className="px-5 py-3.5">
                         <div className="flex items-center gap-2.5">
-                          <FileText className="h-4 w-4 shrink-0 text-sky-400" />
+                          <div
+                            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border ${getFileAccentClass(
+                              doc.extension
+                            )}`}
+                          >
+                            <FileText className="h-4 w-4" />
+                          </div>
                           <div>
                             <p className="font-semibold text-slate-100">
                               {doc.originalName}

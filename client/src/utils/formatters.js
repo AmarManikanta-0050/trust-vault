@@ -62,3 +62,17 @@ export function truncateHash(hash, length = 14) {
   if (hash.length <= length) return hash;
   return `${hash.slice(0, length)}…`;
 }
+
+export function getFileAccentClass(extension) {
+  const ext = String(extension || "").toLowerCase();
+  if (ext === "pdf") {
+    return "border-rose-500/30 bg-rose-500/15 text-rose-400";
+  }
+  if (["png", "jpg", "jpeg", "webp"].includes(ext)) {
+    return "border-sky-500/30 bg-sky-500/15 text-sky-400";
+  }
+  if (["xls", "xlsx"].includes(ext)) {
+    return "border-emerald-500/30 bg-emerald-500/15 text-emerald-400";
+  }
+  return "border-indigo-500/30 bg-indigo-500/15 text-indigo-300";
+}

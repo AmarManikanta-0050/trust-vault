@@ -122,7 +122,7 @@ export function ShareModal({ documentItem, onClose, onUpdated }) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-md">
-      <div className="flex max-h-[90vh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-white/[0.1] bg-[#0D131F]/95 shadow-2xl shadow-black/70 backdrop-blur-2xl">
+      <div className="tv-card flex max-h-[90vh] w-full max-w-xl flex-col">
         <div className="flex items-center justify-between border-b border-white/[0.08] px-5 py-4">
           <div className="min-w-0">
             <h3 className="truncate text-sm font-semibold text-white">
@@ -219,7 +219,7 @@ export function ShareModal({ documentItem, onClose, onUpdated }) {
               <button
                 type="submit"
                 disabled={submitting || !selectedUser}
-                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-400 px-4 py-2 text-xs font-semibold text-slate-950 shadow-sm shadow-emerald-500/20 transition hover:bg-emerald-300 disabled:cursor-not-allowed disabled:opacity-50"
+                className="tv-btn-primary py-2"
               >
                 <UserPlus className="h-3.5 w-3.5" />
                 {submitting ? "Sharing…" : "Grant Access"}

@@ -18,6 +18,7 @@ import {
   ALLOWED_EXTENSIONS,
   formatBytes,
   formatDateTime,
+  getFileAccentClass,
   truncateHash,
   validateClientFile,
 } from "../utils/formatters";
@@ -142,13 +143,13 @@ export function MyDocumentsPage() {
         }}
         onDragLeave={() => setDragActive(false)}
         onDrop={handleDrop}
-        className={`rounded-2xl border-2 border-dashed p-7 text-center transition ${
+        className={`tv-card border-2 border-dashed p-7 text-center transition ${
           dragActive
             ? "border-emerald-400 bg-emerald-400/10"
-            : "border-white/[0.12] bg-[#0D131F]/80 hover:border-white/25"
+            : "border-white/[0.12] hover:border-emerald-400/40"
         }`}
       >
-        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-emerald-400/20 bg-emerald-400/10 text-emerald-300">
+        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-emerald-400/30 bg-emerald-400/10 text-emerald-300 shadow-[0_0_20px_-4px_rgba(52,211,153,0.4)]">
           <UploadCloud className="h-6 w-6" />
         </div>
         <p className="mt-3 text-sm font-semibold text-white">
@@ -159,7 +160,7 @@ export function MyDocumentsPage() {
         <p className="mt-1.5 text-xs text-slate-400">
           Allowed: {ALLOWED_EXTENSIONS.join(", ").toUpperCase()} · Max size: 10 MB
         </p>
-        <label className="mt-5 inline-flex cursor-pointer items-center gap-2 rounded-xl bg-emerald-400 px-4 py-2 text-xs font-semibold text-slate-950 shadow-sm shadow-emerald-500/20 transition hover:bg-emerald-300">
+        <label className="tv-btn-primary mt-5 cursor-pointer py-2">
           <input
             type="file"
             className="hidden"
@@ -209,7 +210,13 @@ export function MyDocumentsPage() {
                   >
                     <td className="px-5 py-3.5">
                       <div className="flex items-center gap-2.5">
-                        <FileText className="h-4 w-4 shrink-0 text-sky-400" />
+                        <div
+                          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border ${getFileAccentClass(
+                            doc.extension
+                          )}`}
+                        >
+                          <FileText className="h-4 w-4" />
+                        </div>
                         <span className="font-semibold text-slate-100">
                           {doc.originalName}
                         </span>
