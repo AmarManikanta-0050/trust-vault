@@ -2,7 +2,7 @@ import express from "express";
 import request from "supertest";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "../app.js";
-import { validateStartupConfig } from "../config/environment.js";
+import { getConfig, validateStartupConfig } from "../config/environment.js";
 import { validateStorageConfig } from "../config/storage.js";
 import { errorHandler } from "../middleware/errorHandler.js";
 import { createLoginRateLimiter } from "../middleware/rateLimit.js";
@@ -130,10 +130,15 @@ describe("Authentication API, Session Revocation, Rate Limiting, and Error Handl
     process.env.JWT_ACCESS_SECRET = "test-only-jwt-secret-at-least-32-characters";
     process.env.BCRYPT_SALT_ROUNDS = "4";
     process.env.CLIENT_URL = "http://localhost:5173";
+    delete process.env.COOKIE_SECURE;
+    delete process.env.COOKIE_SAME_SITE;
     store = setupInMemoryStore();
   });
 
   afterEach(() => {
+    delete process.env.COOKIE_SECURE;
+    delete process.env.COOKIE_SAME_SITE;
+    process.env.NODE_ENV = "test";
     vi.restoreAllMocks();
   });
 
@@ -431,5 +436,45 @@ describe("Authentication API, Session Revocation, Rate Limiting, and Error Handl
       provider: "mongodb-gridfs",
       bucketName: "trustvault_files",
     });
+  });
+
+  it("issues Secure SameSite=None cookies in cross-origin production and fails closed on invalid cookie policy", async () => {
+    process.env.MONGODB_URI = "mongodb://localhost:27017/trustvault";
+    process.env.NODE_ENV = "production";
+    process.env.CLIENT_URL = "https://trustvault.vercel.app";
+
+    const prodConfig = getConfig();
+    expect(prodConfig.cookieSecure).toBe(true);
+    expect(prodConfig.cookieSameSite).toBe("none");
+
+    const app = createApp();
+    await request(app).post("/api/auth/register").send({
+      fullName: "Prod Cookie User",
+      username: "prodcookie",
+      email: "prodcookie@trustvault.test",
+      password: "Password123!",
+    });
+
+    const loginRes = await request(app)
+      .post("/api/auth/login")
+      .set("Origin", "https://trustvault.vercel.app")
+      .send({
+        email: "prodcookie@trustvault.test",
+        password: "Password123!",
+      });
+
+    expect(loginRes.status).toBe(200);
+    expect(loginRes.headers["cross-origin-resource-policy"]).toBe("cross-origin");
+    const setCookieHeader = loginRes.headers["set-cookie"]?.[0] || "";
+    expect(setCookieHeader).toContain("HttpOnly");
+    expect(setCookieHeader).toContain("Secure");
+    expect(setCookieHeader).toContain("SameSite=None");
+
+    process.env.COOKIE_SAME_SITE = "invalid";
+    expect(() => validateStartupConfig()).toThrow(/COOKIE_SAME_SITE/);
+
+    process.env.COOKIE_SAME_SITE = "none";
+    process.env.COOKIE_SECURE = "false";
+    expect(() => validateStartupConfig()).toThrow(/COOKIE_SECURE/);
   });
 });

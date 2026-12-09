@@ -204,8 +204,8 @@ trust-vault/
 
 ## Setup
 
-### Prerequisites
-- **Node.js** (v22+ LTS recommended) and **npm**
+- **Prerequisites:**
+  - **Node.js** (`>=22.0.0` required by `file-type`, pinned in `server/package.json` `engines`) and **npm**
 - **MongoDB** (local instance or MongoDB Atlas URI — also hosts the `trustvault_files` GridFS bucket)
 
 ### Environment Variables (`server/.env`)
@@ -216,7 +216,7 @@ Copy `server/.env.example` to `server/.env` and set values (never commit `.env` 
   - `MONGODB_URI`
   - `JWT_ACCESS_SECRET`
   - `CLIENT_URL`
-- **Optional tuning & admin seeding variables:** `NODE_ENV`, `JWT_ACCESS_EXPIRES_IN`, `SESSION_TTL_DAYS`, `BCRYPT_SALT_ROUNDS`, `COOKIE_SECURE`, `LOGIN_RATE_LIMIT_WINDOW_MS`, `LOGIN_RATE_LIMIT_MAX`, `GRIDFS_BUCKET_NAME`, `ADMIN_EMAIL`, `ADMIN_USERNAME`, `ADMIN_PASSWORD`, `ADMIN_FULL_NAME`
+- **Optional tuning, cookie policy & admin seeding variables:** `NODE_ENV`, `JWT_ACCESS_EXPIRES_IN`, `SESSION_TTL_DAYS`, `BCRYPT_SALT_ROUNDS`, `COOKIE_SECURE`, `COOKIE_SAME_SITE` (`lax` in dev/test; `none` with `COOKIE_SECURE=true` in cross-origin Render + Vercel production), `LOGIN_RATE_LIMIT_WINDOW_MS`, `LOGIN_RATE_LIMIT_MAX`, `GRIDFS_BUCKET_NAME`, `ADMIN_EMAIL`, `ADMIN_USERNAME`, `ADMIN_PASSWORD`, `ADMIN_FULL_NAME`
 
 ### Install, Run & Test (`server/` and `client/`)
 
@@ -243,7 +243,7 @@ npm run build          # production bundle in client/dist/
 ```
 
 ### Frontend Environment Variables (`client/.env`)
-- `VITE_API_BASE_URL` (optional; defaults to `/api` for Vite proxy or same-origin deployment). Never place secrets in `VITE_*` variables.
+- `VITE_API_BASE_URL` (leave `/api` for Vite dev proxy; set to `https://<your-render-service>.onrender.com/api` when deploying `client/` on Vercel and `server/` on Render). Never place secrets in `VITE_*` variables.
 
 ---
 

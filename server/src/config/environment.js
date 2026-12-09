@@ -13,6 +13,30 @@ const parsePositiveInt = (value, fallback) => {
   return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
 };
 
+const ALLOWED_COOKIE_SAME_SITE = new Set(["lax", "strict", "none"]);
+
+const parseCookieSameSite = ({ rawValue, nodeEnv, cookieSecure }) => {
+  let sameSite;
+  if (rawValue !== undefined && String(rawValue).trim() !== "") {
+    sameSite = String(rawValue).trim().toLowerCase();
+    if (!ALLOWED_COOKIE_SAME_SITE.has(sameSite)) {
+      throw new Error(
+        "COOKIE_SAME_SITE must be one of 'lax', 'strict', or 'none'"
+      );
+    }
+  } else {
+    sameSite = nodeEnv === "production" && cookieSecure ? "none" : "lax";
+  }
+
+  if (sameSite === "none" && !cookieSecure) {
+    throw new Error(
+      "COOKIE_SECURE must be true when COOKIE_SAME_SITE is 'none'"
+    );
+  }
+
+  return sameSite;
+};
+
 export function getConfig() {
   const nodeEnv = process.env.NODE_ENV || "development";
   const clientUrl = process.env.CLIENT_URL || "http://localhost:5173";
@@ -25,6 +49,11 @@ export function getConfig() {
     process.env.COOKIE_SECURE !== undefined
       ? process.env.COOKIE_SECURE === "true"
       : nodeEnv === "production";
+  const cookieSameSite = parseCookieSameSite({
+    rawValue: process.env.COOKIE_SAME_SITE,
+    nodeEnv,
+    cookieSecure,
+  });
 
   return {
     nodeEnv,
@@ -37,6 +66,7 @@ export function getConfig() {
     clientUrl,
     allowedOrigins,
     cookieSecure,
+    cookieSameSite,
     loginRateLimitWindowMs: parsePositiveInt(
       process.env.LOGIN_RATE_LIMIT_WINDOW_MS,
       15 * 60 * 1000

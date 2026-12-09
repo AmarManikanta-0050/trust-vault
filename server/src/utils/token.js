@@ -62,23 +62,24 @@ export function verifyAccessToken(token) {
   }
 }
 
-export function getAuthCookieOptions() {
-  const config = getConfig();
+function buildBaseCookieOptions(config) {
   return {
     httpOnly: true,
     secure: config.cookieSecure,
-    sameSite: "lax",
+    sameSite: config.cookieSameSite,
     path: "/",
+  };
+}
+
+export function getAuthCookieOptions() {
+  const config = getConfig();
+  return {
+    ...buildBaseCookieOptions(config),
     maxAge: config.sessionTtlDays * 24 * 60 * 60 * 1000,
   };
 }
 
 export function getClearAuthCookieOptions() {
   const config = getConfig();
-  return {
-    httpOnly: true,
-    secure: config.cookieSecure,
-    sameSite: "lax",
-    path: "/",
-  };
+  return buildBaseCookieOptions(config);
 }
