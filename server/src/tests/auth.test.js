@@ -477,4 +477,72 @@ describe("Authentication API, Session Revocation, Rate Limiting, and Error Handl
     process.env.COOKIE_SECURE = "false";
     expect(() => validateStartupConfig()).toThrow(/COOKIE_SECURE/);
   });
+
+  it("allows normalized Vercel and local CORS origins while rejecting unlisted origins with 403", async () => {
+    process.env.CLIENT_URL = "https://trust-vault-tawny.vercel.app/";
+    const app = createApp();
+
+    const vercelRes = await request(app)
+      .get("/api/health")
+      .set("Origin", "https://trust-vault-tawny.vercel.app");
+    expect(vercelRes.status).toBe(200);
+    expect(vercelRes.headers["access-control-allow-origin"]).toBe(
+      "https://trust-vault-tawny.vercel.app"
+    );
+    expect(vercelRes.headers["access-control-allow-credentials"]).toBe("true");
+
+    const localRes = await request(app)
+      .get("/api/health")
+      .set("Origin", "http://localhost:5173");
+    expect(localRes.status).toBe(200);
+    expect(localRes.headers["access-control-allow-origin"]).toBe(
+      "http://localhost:5173"
+    );
+
+    const evilRes = await request(app)
+      .get("/api/health")
+      .set("Origin", "https://evil.example.com");
+    expect(evilRes.status).toBe(403);
+    expect(evilRes.body.code).toBe("CORS_FORBIDDEN");
+  });
+
+  it("returns authenticated session status safely on GET /api/auth/session without 401 console errors", async () => {
+    const app = createApp();
+
+    const guestRes = await request(app).get("/api/auth/session");
+    expect(guestRes.status).toBe(200);
+    expect(guestRes.body.data).toEqual({ authenticated: false, user: null });
+
+    const invalidRes = await request(app)
+      .get("/api/auth/session")
+      .set("Cookie", [`${ACCESS_COOKIE_NAME}=forged.jwt.token`]);
+    expect(invalidRes.status).toBe(200);
+    expect(invalidRes.body.data).toEqual({ authenticated: false, user: null });
+
+    await request(app).post("/api/auth/register").send({
+      fullName: "Session Probe",
+      username: "sessionprobe",
+      email: "sessionprobe@trustvault.test",
+      password: "Password123!",
+    });
+    const loginRes = await request(app).post("/api/auth/login").send({
+      email: "sessionprobe@trustvault.test",
+      password: "Password123!",
+    });
+    const cookie = loginRes.headers["set-cookie"][0];
+
+    const activeRes = await request(app)
+      .get("/api/auth/session")
+      .set("Cookie", [cookie]);
+    expect(activeRes.status).toBe(200);
+    expect(activeRes.body.data.authenticated).toBe(true);
+    expect(activeRes.body.data.user.email).toBe("sessionprobe@trustvault.test");
+
+    await request(app).post("/api/auth/logout").set("Cookie", [cookie]);
+    const revokedRes = await request(app)
+      .get("/api/auth/session")
+      .set("Cookie", [cookie]);
+    expect(revokedRes.status).toBe(200);
+    expect(revokedRes.body.data).toEqual({ authenticated: false, user: null });
+  });
 });

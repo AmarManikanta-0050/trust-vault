@@ -28,12 +28,18 @@ export function createApp(options = {}) {
   app.use(
     cors({
       origin(origin, callback) {
-        if (!origin || config.allowedOrigins.includes(origin)) {
+        const normalizedOrigin = origin
+          ? origin.trim().replace(/\/+$/, "")
+          : "";
+        if (!normalizedOrigin || config.allowedOrigins.includes(normalizedOrigin)) {
           return callback(null, true);
         }
         return callback(new Error("Origin not allowed by CORS"));
       },
       credentials: true,
+      methods: ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+      allowedHeaders: ["Content-Type", "Authorization", "X-Requested-With"],
+      optionsSuccessStatus: 204,
     })
   );
   app.use(express.json({ limit: "1mb" }));

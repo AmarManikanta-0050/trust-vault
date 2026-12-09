@@ -1,3 +1,4 @@
+import { resolveSessionContext } from "../middleware/authenticate.js";
 import {
   loginUser,
   logoutSession,
@@ -50,6 +51,36 @@ export async function logout(req, res, next) {
     });
   } catch (err) {
     return next(err);
+  }
+}
+
+export async function session(req, res) {
+  const token = req.cookies?.[ACCESS_COOKIE_NAME];
+  if (!token || typeof token !== "string") {
+    return res.status(200).json({
+      success: true,
+      message: "No active session",
+      data: { authenticated: false, user: null },
+    });
+  }
+
+  try {
+    const context = await resolveSessionContext(token);
+    return res.status(200).json({
+      success: true,
+      message: "Active session retrieved",
+      data: {
+        authenticated: true,
+        user: sanitizeUser(context.user),
+      },
+    });
+  } catch {
+    res.clearCookie(ACCESS_COOKIE_NAME, getClearAuthCookieOptions());
+    return res.status(200).json({
+      success: true,
+      message: "No active session",
+      data: { authenticated: false, user: null },
+    });
   }
 }
 

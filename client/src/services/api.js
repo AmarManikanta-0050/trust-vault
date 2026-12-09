@@ -1,7 +1,22 @@
 import axios from "axios";
 
+const PRODUCTION_API_BASE_URL = "https://trust-vault-80l4.onrender.com/api";
+
+export function resolveApiBaseUrl() {
+  const raw = import.meta.env.VITE_API_BASE_URL?.trim();
+  if (!raw) {
+    return import.meta.env.PROD ? PRODUCTION_API_BASE_URL : "/api";
+  }
+
+  const trimmed = raw.replace(/\/+$/, "");
+  if (/^https?:\/\//i.test(trimmed) && !trimmed.endsWith("/api")) {
+    return `${trimmed}/api`;
+  }
+  return trimmed || "/api";
+}
+
 export const api = axios.create({
-  baseURL: import.meta.env.VITE_API_BASE_URL || "/api",
+  baseURL: resolveApiBaseUrl(),
   withCredentials: true,
 });
 
@@ -38,6 +53,7 @@ export const authApi = {
   register: (payload) => api.post("/auth/register", payload).then((r) => r.data),
   login: (payload) => api.post("/auth/login", payload).then((r) => r.data),
   logout: () => api.post("/auth/logout").then((r) => r.data),
+  session: () => api.get("/auth/session").then((r) => r.data),
   me: () => api.get("/auth/me").then((r) => r.data),
 };
 
@@ -49,11 +65,7 @@ export const documentApi = {
   upload: (file) => {
     const formData = new FormData();
     formData.append("file", file);
-    return api
-      .post("/documents", formData, {
-        headers: { "Content-Type": "multipart/form-data" },
-      })
-      .then((r) => r.data);
+    return api.post("/documents", formData).then((r) => r.data);
   },
   listOwned: () => api.get("/documents/owned").then((r) => r.data),
   listShared: () => api.get("/documents/shared").then((r) => r.data),

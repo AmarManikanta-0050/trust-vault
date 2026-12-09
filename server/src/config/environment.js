@@ -37,13 +37,26 @@ const parseCookieSameSite = ({ rawValue, nodeEnv, cookieSecure }) => {
   return sameSite;
 };
 
+const DEFAULT_ALLOWED_ORIGINS = [
+  "https://trust-vault-tawny.vercel.app",
+  "http://localhost:5173",
+];
+
+const normalizeOrigin = (origin) =>
+  String(origin || "")
+    .trim()
+    .replace(/\/+$/, "");
+
 export function getConfig() {
   const nodeEnv = process.env.NODE_ENV || "development";
   const clientUrl = process.env.CLIENT_URL || "http://localhost:5173";
-  const allowedOrigins = clientUrl
+  const configuredOrigins = clientUrl
     .split(",")
-    .map((origin) => origin.trim().replace(/\/+$/, ""))
+    .map(normalizeOrigin)
     .filter((origin) => origin && origin !== "*");
+  const allowedOrigins = Array.from(
+    new Set([...DEFAULT_ALLOWED_ORIGINS, ...configuredOrigins])
+  );
 
   const cookieSecure =
     process.env.COOKIE_SECURE !== undefined

@@ -47,7 +47,8 @@ See [THREATS.md](THREATS.md) for threat scenarios, code mitigations, and test ev
   - `POST /api/auth/register` — Validates input, enforces `bcrypt` password hashing, activates accounts immediately (`accountStatus: "active"`, `emailVerified: true`) upon registration so users can register, log in, search, and share right away without email verification, and prevents public registration from assigning `accountRole: "admin"`.
   - `POST /api/auth/login` — Authenticates by email or username, rejects disabled accounts, creates an active `Session` record in MongoDB, and issues a short-lived signed JWT inside an `HttpOnly`, `SameSite=Lax` cookie (`tv_access_token`).
   - `POST /api/auth/logout` — Revokes the active `Session` in MongoDB (`status: "revoked"`, `revokedAt`) and clears the auth cookie.
-  - `GET /api/auth/me` — Verifies JWT, active MongoDB `Session`, and active MongoDB `User` before returning sanitized user details.
+  - `GET /api/auth/session` — Non-failing client bootstrap session probe returning `{ authenticated: true, user }` for valid sessions or `{ authenticated: false, user: null }` (clearing stale cookies) without triggering unauthenticated `401` console errors.
+  - `GET /api/auth/me` — Strictly verifies JWT, active MongoDB `Session`, and active MongoDB `User` (`401`/`403` when invalid) before returning sanitized user details.
 - **Active User Search (`/api/users`):**
   - `GET /api/users/search?q=` — Protected by `authenticate` + `requireVerified` (active-account guard); searches active users by email or username (with escaped regex) and returns minimal `{ _id, fullName, username, email }`, excluding self and disabled accounts.
 - **Private Document Upload, Access, Streaming & Deletion (`/api/documents`):**
@@ -79,7 +80,7 @@ See [THREATS.md](THREATS.md) for threat scenarios, code mitigations, and test ev
   - Central authorization engine ([permission.service.js](server/src/services/permission.service.js) & [authorizeDocument.js](server/src/middleware/authorizeDocument.js)) querying live MongoDB `User`, `Document`, and `Share` records on every protected request.
   - Dedicated `/api/auth/login` rate limiter (`express-rate-limit`) returning `429 RATE_LIMITED`.
   - Centralized `notFoundHandler` and `errorHandler` returning normalized JSON errors (`413` for `>10 MB`, `415` for unsupported/spoofed types, `503` for storage outages) without stack traces, DB URIs, filesystem paths, or secrets.
-  - Security headers (`helmet`), strict origin-allowlisted credentialed CORS (`CLIENT_URL`), and `GET /api/health`.
+  - Security headers (`helmet` with `Cross-Origin-Resource-Policy: cross-origin`), strict exact-origin CORS (`CLIENT_URL` plus normalized default origins `https://trust-vault-tawny.vercel.app` and `http://localhost:5173`, `OPTIONS` `204`), and `GET /api/health`.
 
 - **Frontend Application (`client/`, React + Vite + Tailwind CSS — Midnight Obsidian & Emerald Glass Theme):**
   - **Public Pages:** Minimal dark-glass entry Landing page (`TrustVault` emblem, `"Confidential document sharing with server-enforced access control."`, `Sign In` / `Create Account` actions, and automatic `/dashboard` redirect for signed-in users), Register page (`POST /api/auth/register` followed by automatic session sign-in straight into `/dashboard`), and Login page (`POST /api/auth/login`) with clean, secret-safe error feedback.
@@ -88,7 +89,7 @@ See [THREATS.md](THREATS.md) for threat scenarios, code mitigations, and test ev
   - **Shared With Me Page:** Lists shared documents with owner details (`owner` populated by `GET /api/documents/shared`), `View Only` / `Can Download` badges, inline Preview for all recipients, disabled Download state for `view`-only grants, and graceful handling of backend `403` errors.
   - **Audit Trail Page:** Filterable (`action`, `outcome`, `documentId`) paginated owner audit history displaying sequence numbers, timestamps, actors, and SHA-256 hashes.
   - **Admin Console Page:** Visible when `user.accountRole === "admin"`; includes user management (`Activate`/`Disable`), global security audit log, one-click `Verify Audit Chain Integrity` button (`/api/admin/audit/verify`), and reasoned exceptional `share`/`revoke`/`delete` controls with zero preview/download buttons.
-  - **API & Deployment Config:** Axios client (`withCredentials: true`, `baseURL: import.meta.env.VITE_API_BASE_URL || "/api"`), Vite dev proxy forwarding `/api` to `http://localhost:5000`, and `client/vercel.json` SPA routing rewrite.
+  - **API & Deployment Config:** Axios client (`withCredentials: true`, normalized `resolveApiBaseUrl()` supporting `VITE_API_BASE_URL` or `https://trust-vault-80l4.onrender.com/api` in production / `/api` in Vite dev), Vite dev proxy forwarding `/api` to `http://localhost:5000`, and `client/vercel.json` SPA routing rewrite.
 
 ---
 

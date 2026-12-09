@@ -86,11 +86,16 @@ export function RegisterPage() {
 
         <form onSubmit={handleSubmit} className="mt-6 space-y-4">
           <div>
-            <label className="block text-xs font-semibold text-slate-300">
+            <label
+              htmlFor="register-full-name"
+              className="block text-xs font-semibold text-slate-300"
+            >
               Full Name
             </label>
             <input
+              id="register-full-name"
               type="text"
+              autoComplete="name"
               required
               value={form.fullName}
               onChange={handleChange("fullName")}
@@ -100,11 +105,16 @@ export function RegisterPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-300">
+            <label
+              htmlFor="register-username"
+              className="block text-xs font-semibold text-slate-300"
+            >
               Username
             </label>
             <input
+              id="register-username"
               type="text"
+              autoComplete="username"
               required
               value={form.username}
               onChange={handleChange("username")}
@@ -114,11 +124,16 @@ export function RegisterPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-300">
+            <label
+              htmlFor="register-email"
+              className="block text-xs font-semibold text-slate-300"
+            >
               Email Address
             </label>
             <input
+              id="register-email"
               type="email"
+              autoComplete="email"
               required
               value={form.email}
               onChange={handleChange("email")}
@@ -128,11 +143,16 @@ export function RegisterPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-300">
+            <label
+              htmlFor="register-password"
+              className="block text-xs font-semibold text-slate-300"
+            >
               Password
             </label>
             <input
+              id="register-password"
               type="password"
+              autoComplete="new-password"
               required
               value={form.password}
               onChange={handleChange("password")}
@@ -142,11 +162,16 @@ export function RegisterPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-300">
+            <label
+              htmlFor="register-confirm-password"
+              className="block text-xs font-semibold text-slate-300"
+            >
               Confirm Password
             </label>
             <input
+              id="register-confirm-password"
               type="password"
+              autoComplete="new-password"
               required
               value={form.confirmPassword}
               onChange={handleChange("confirmPassword")}

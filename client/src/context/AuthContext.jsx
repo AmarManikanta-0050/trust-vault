@@ -15,10 +15,19 @@ export function AuthProvider({ children }) {
 
   const refreshUser = useCallback(async () => {
     try {
-      const res = await authApi.me();
+      const res = await authApi.session();
       setUser(res?.data?.user || null);
-    } catch {
-      setUser(null);
+    } catch (err) {
+      if (err?.response?.status === 404) {
+        try {
+          const fallback = await authApi.me();
+          setUser(fallback?.data?.user || null);
+        } catch {
+          setUser(null);
+        }
+      } else {
+        setUser(null);
+      }
     } finally {
       setLoading(false);
     }

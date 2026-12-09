@@ -10,59 +10,94 @@ function extractDocumentIdFromUrl(url = "") {
   return match ? match[1] : null;
 }
 
+function withAuditMeta(err, meta) {
+  err.meta = meta;
+  return err;
+}
+
+export async function resolveSessionContext(token) {
+  if (!token || typeof token !== "string") {
+    throw new UnauthorizedError("Authentication required");
+  }
+
+  const payload = verifyAccessToken(token);
+
+  if (
+    !mongoose.Types.ObjectId.isValid(payload.sub) ||
+    !mongoose.Types.ObjectId.isValid(payload.sid)
+  ) {
+    throw new UnauthorizedError("Please log in again");
+  }
+
+  const now = new Date();
+  const session = await Session.findById(payload.sid);
+
+  if (
+    !session ||
+    session.userId.toString() !== payload.sub ||
+    session.status !== "active" ||
+    session.revokedAt !== null ||
+    session.expiresAt <= now
+  ) {
+    throw withAuditMeta(new UnauthorizedError("Please log in again"), {
+      actorId: payload.sub,
+    });
+  }
+
+  const user = await User.findById(payload.sub);
+  if (!user) {
+    throw withAuditMeta(new UnauthorizedError("Please log in again"), {
+      actorId: null,
+    });
+  }
+
+  if (user.accountStatus !== "active") {
+    throw withAuditMeta(
+      new ForbiddenError("Account is disabled", "ACCOUNT_DISABLED"),
+      {
+        actorId: payload.sub,
+        actorType: user.accountRole || "user",
+      }
+    );
+  }
+
+  return {
+    user,
+    session,
+    auth: {
+      userId: user._id.toString(),
+      sessionId: session._id.toString(),
+    },
+  };
+}
+
 export async function authenticate(req, _res, next) {
   let actorId = null;
   let actorType = "anonymous";
 
   try {
     const token = req.cookies?.[ACCESS_COOKIE_NAME];
-    if (!token || typeof token !== "string") {
-      throw new UnauthorizedError("Authentication required");
-    }
+    const context = await resolveSessionContext(token);
 
-    const payload = verifyAccessToken(token);
-
-    if (
-      !mongoose.Types.ObjectId.isValid(payload.sub) ||
-      !mongoose.Types.ObjectId.isValid(payload.sid)
-    ) {
-      throw new UnauthorizedError("Please log in again");
-    }
-
-    actorId = payload.sub;
-    const now = new Date();
-    const session = await Session.findById(payload.sid);
-
-    if (
-      !session ||
-      session.userId.toString() !== payload.sub ||
-      session.status !== "active" ||
-      session.revokedAt !== null ||
-      session.expiresAt <= now
-    ) {
-      throw new UnauthorizedError("Please log in again");
-    }
-
-    const user = await User.findById(payload.sub);
-    if (!user) {
-      actorId = null;
-      throw new UnauthorizedError("Please log in again");
-    }
-
-    actorType = user.accountRole || "user";
-    if (user.accountStatus !== "active") {
-      throw new ForbiddenError("Account is disabled", "ACCOUNT_DISABLED");
-    }
-
-    req.user = user;
-    req.session = session;
-    req.auth = {
-      userId: user._id.toString(),
-      sessionId: session._id.toString(),
-    };
+    req.user = context.user;
+    req.session = context.session;
+    req.auth = context.auth;
 
     return next();
   } catch (err) {
+    const hasMetaActor = Boolean(err?.meta && "actorId" in err.meta);
+    actorId = hasMetaActor ? err.meta.actorId : actorId;
+    actorType = err?.meta?.actorType || actorType;
+    if (!hasMetaActor && req.cookies?.[ACCESS_COOKIE_NAME]) {
+      try {
+        const decoded = verifyAccessToken(req.cookies[ACCESS_COOKIE_NAME]);
+        if (mongoose.Types.ObjectId.isValid(decoded?.sub)) {
+          actorId = decoded.sub;
+        }
+      } catch {
+        // Keep null actorId for invalid/forged tokens.
+      }
+    }
     try {
       await recordAuditEvent({
         actorId,
