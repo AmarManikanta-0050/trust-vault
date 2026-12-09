@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { ArrowRight } from "lucide-react";
 import { TrustVaultLogo } from "../components/TrustVaultLogo";
+import { VaultDialBackdrop } from "../components/VaultDialBackdrop";
 import { useAuth } from "../context/AuthContext";
 import { getApiErrorMessage } from "../services/api";
 
@@ -39,7 +40,8 @@ export function LoginPage() {
 
   return (
     <div className="tv-grid-bg relative flex min-h-screen items-center justify-center overflow-hidden px-4 py-12">
-      <div className="tv-card relative z-10 w-full max-w-md p-7 sm:p-8">
+      <VaultDialBackdrop subtle />
+      <div className="tv-card tv-vault-card relative z-10 w-full max-w-md p-7 sm:p-8">
         <div className="flex flex-col gap-3">
           <TrustVaultLogo size="md" />
           <div>

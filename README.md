@@ -83,7 +83,7 @@ See [THREATS.md](THREATS.md) for threat scenarios, code mitigations, and test ev
   - Security headers (`helmet` with `Cross-Origin-Resource-Policy: cross-origin`), strict exact-origin CORS (`CLIENT_URL` plus normalized default origins `https://trust-vault-tawny.vercel.app` and `http://localhost:5173`, `OPTIONS` `204`), and `GET /api/health`.
 
 - **Frontend Application (`client/`, React + Vite + Tailwind CSS — Luminous Obsidian Grid & Emerald Glass Theme):**
-  - **Public Pages:** Minimal dark-glass entry Landing page (`TRUSTVAULT` emblem, `"Confidential document sharing with server-enforced access control."`, `Sign In` / `Create Account` actions, and automatic `/dashboard` redirect for signed-in users), Register page (`POST /api/auth/register` followed by automatic session sign-in straight into `/dashboard`), and Login page (`POST /api/auth/login`) with clean, secret-safe error feedback.
+  - **Public Pages:** Concentric vault-dial frosted glass Landing page (`VaultDialBackdrop`, `TRUSTVAULT` emblem, `"Confidential Document Sharing With Server-Enforced Access Control."`, `Sign In` / `Create Account` actions, and automatic `/dashboard` redirect for signed-in users), Register page (`POST /api/auth/register` followed by automatic session sign-in straight into `/dashboard`), and Login page (`POST /api/auth/login`) with clean, secret-safe error feedback.
   - **Dashboard & Navigation Layout:** Responsive desktop sidebar (`TRUSTVAULT` header, luminous emerald active pill, circular avatar profile card, rose-accent `Sign Out`) and mobile drawer (`DashboardLayout`), grid backdrop with top-lit obsidian glass cards, summary counts (owned docs, shared with me, recent audit events), and conditional Admin Console link (`user.accountRole === "admin"`).
   - **My Documents Page:** Drag-and-drop/file upload dropzone (validating the 12-extension allowlist and `10 MB` cap), active document list, inline `PreviewModal` (rendering PDFs, images, and safe escaped text via `/api/documents/:id/preview` and showing a restricted notice for Office formats), Download button, Soft-Delete button, and `ShareModal` (active user search, `view`/`download` grant, inline permission toggle, and immediate revoke).
   - **Shared With Me Page:** Lists shared documents with owner details (`owner` populated by `GET /api/documents/shared`), `View Only` / `Can Download` badges, inline Preview for all recipients, disabled Download state for `view`-only grants, and graceful handling of backend `403` errors.
@@ -120,7 +120,8 @@ trust-vault/
 │       │   ├── PreviewModal.jsx        # Inline PDF/image/text blob preview + restricted Office notice
 │       │   ├── ProtectedRoute.jsx      # Auth & admin route guard
 │       │   ├── ShareModal.jsx          # User search, share grant, permission change, immediate revoke
-│       │   └── TrustVaultLogo.jsx      # Custom emerald shield mark + Space Grotesk TRUSTVAULT wordmark
+│       │   ├── TrustVaultLogo.jsx      # Custom emerald shield mark + Space Grotesk TRUSTVAULT wordmark
+│       │   └── VaultDialBackdrop.jsx   # Precision concentric vault-lock dial ring backdrop SVG
 │       ├── context/
 │       │   └── AuthContext.jsx         # Session auth context (/auth/me, login, register, logout)
 │       ├── layouts/

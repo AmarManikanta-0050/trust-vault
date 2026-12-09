@@ -204,4 +204,22 @@ This file records every AI-assisted task completed in the TrustVault repository.
 - **What Was Generated:** Created reusable `client/src/components/TrustVaultLogo.jsx` (custom SVG shield with top-right checkmark breakaway + emerald-teal gradient glow using React `useId()` and wide-tracked `Space Grotesk` bold `TRUST` + medium gradient `VAULT` wordmark); loaded `Space Grotesk` in `client/index.html` with matching SVG favicon and added `fontFamily.display` in `client/tailwind.config.js` plus `h1 { @apply font-display; }` in `client/src/index.css`; integrated `<TrustVaultLogo />` across `DashboardLayout.jsx`, `LandingPage.jsx`, `LoginPage.jsx`, and `RegisterPage.jsx`; updated `README.md` and `PROMPTS.md` per `AGENTS.md`.
 - **Flaws Caught:** None observed (prevented duplicate SVG gradient `<linearGradient>` DOM IDs across multiple instances via `useId()`).
 - **How It Was Fixed:** Built a single shared `<TrustVaultLogo />` component and configured `font-display` globally for headings, verified `npm run build` inside `client/`, committed, and pushed to `origin/main`.
+- **Commit:** `c17017b`
+
+
+## 2026-12-09 — Capitalize Landing Subtitle Words (Title Case) & Prepare For Reference Landing Page
+
+- **What Was Asked:** Change the Landing page subtitle so the first letter of every word is capitalized (`Confidential Document Sharing With Server-Enforced Access Control.`) and prepare to build out the full landing page once the user shares the reference image.
+- **What Was Generated:** Updated the subtitle text in `client/src/pages/LandingPage.jsx` to Title Case (`Confidential Document Sharing With Server-Enforced Access Control.`), updated the corresponding quote in `README.md`, and updated `PROMPTS.md` per `AGENTS.md`.
+- **Flaws Caught:** None observed.
+- **How It Was Fixed:** Applied Title Case capitalization directly to the subtitle paragraph in `LandingPage.jsx` and documentation without modifying layout or routing ahead of the user's upcoming reference screenshot, then verified `npm run build` inside `client/`.
+- **Commit:** `[COMMIT_HASH]`
+
+
+## 2026-12-09 — Match Reference Concentric Vault-Dial Glassmorphism Landing & Auth Experience
+
+- **What Was Asked:** Use the uploaded reference image featuring concentric precision vault-dial rings, glowing emerald shield halo, translucent obsidian frosted card, and luminous `Sign In` / dark-glass `Create Account` actions for the project's landing experience.
+- **What Was Generated:** Created `client/src/components/VaultDialBackdrop.jsx` (72-tick concentric radial dial SVG with specular top-right emerald arc glow and core ambient halo), added `.tv-vault-card` translucent glassmorphism styles and luminous emerald `.tv-btn-primary` gradient styling in `client/src/index.css`, enhanced stacked shield glow & inner rim bevel in `client/src/components/TrustVaultLogo.jsx`, updated `client/src/pages/LandingPage.jsx` to feature the vault-dial backdrop while preserving the Title Case tagline (`Confidential Document Sharing With Server-Enforced Access Control.`) and `/dashboard` redirect, applied subtle `VaultDialBackdrop` + `.tv-vault-card` consistency to `LoginPage.jsx` and `RegisterPage.jsx`, and updated `README.md` and `PROMPTS.md` per `AGENTS.md`.
+- **Flaws Caught:** None observed.
+- **How It Was Fixed:** Parameterized radial dial ticks cleanly via a static angle calculation array in `VaultDialBackdrop.jsx`, used unique `useId()` SVG filter/gradient IDs, preserved exact server auth/redirect behavior, and verified `npm run build` inside `client/`.
 - **Commit:** `[COMMIT_HASH]`
