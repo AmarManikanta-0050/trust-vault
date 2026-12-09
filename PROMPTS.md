@@ -213,7 +213,7 @@ This file records every AI-assisted task completed in the TrustVault repository.
 - **What Was Generated:** Updated the subtitle text in `client/src/pages/LandingPage.jsx` to Title Case (`Confidential Document Sharing With Server-Enforced Access Control.`), updated the corresponding quote in `README.md`, and updated `PROMPTS.md` per `AGENTS.md`.
 - **Flaws Caught:** None observed.
 - **How It Was Fixed:** Applied Title Case capitalization directly to the subtitle paragraph in `LandingPage.jsx` and documentation without modifying layout or routing ahead of the user's upcoming reference screenshot, then verified `npm run build` inside `client/`.
-- **Commit:** `[COMMIT_HASH]`
+- **Commit:** `b03493b`
 
 
 ## 2026-12-09 — Match Reference Concentric Vault-Dial Glassmorphism Landing & Auth Experience
@@ -222,4 +222,13 @@ This file records every AI-assisted task completed in the TrustVault repository.
 - **What Was Generated:** Created `client/src/components/VaultDialBackdrop.jsx` (72-tick concentric radial dial SVG with specular top-right emerald arc glow and core ambient halo), added `.tv-vault-card` translucent glassmorphism styles and luminous emerald `.tv-btn-primary` gradient styling in `client/src/index.css`, enhanced stacked shield glow & inner rim bevel in `client/src/components/TrustVaultLogo.jsx`, updated `client/src/pages/LandingPage.jsx` to feature the vault-dial backdrop while preserving the Title Case tagline (`Confidential Document Sharing With Server-Enforced Access Control.`) and `/dashboard` redirect, applied subtle `VaultDialBackdrop` + `.tv-vault-card` consistency to `LoginPage.jsx` and `RegisterPage.jsx`, and updated `README.md` and `PROMPTS.md` per `AGENTS.md`.
 - **Flaws Caught:** None observed.
 - **How It Was Fixed:** Parameterized radial dial ticks cleanly via a static angle calculation array in `VaultDialBackdrop.jsx`, used unique `useId()` SVG filter/gradient IDs, preserved exact server auth/redirect behavior, and verified `npm run build` inside `client/`.
+- **Commit:** `b03493b`
+
+
+## 2026-12-09 — Move Page Headings Into Sticky Top Header Bar Across All Pages
+
+- **What Was Asked:** Move the page title highlighted in the uploaded screenshot (`Welcome back, <name>`) into the top-left navbar space and apply the same top-bar heading placement consistently across all workspace pages.
+- **What Was Generated:** Added route-aware `getPageTitle(pathname, user)` (`STATIC_PAGE_TITLES` lookup + normalized pathname) and rendered the `<h1>` page title in the sticky `<header>` of `client/src/layouts/DashboardLayout.jsx` (`Welcome back, <name>`, `My Documents`, `Shared With Me`, `Audit Trail`, `Admin Security Console`); removed redundant `<h1>` headings from `DashboardPage.jsx`, `MyDocumentsPage.jsx`, `SharedWithMePage.jsx`, `AuditTrailPage.jsx`, and `AdminConsolePage.jsx` while preserving action controls (`Upload Document`, `Metadata & Governance Only` pill, and `Verify Audit Chain Integrity`); updated `README.md` and `PROMPTS.md` per `AGENTS.md`.
+- **Flaws Caught:** None observed.
+- **How It Was Fixed:** Normalized trailing slashes on `location.pathname`, constrained header title overflow with `min-w-0` + `truncate`, retained `ShieldAlert` in the `AdminConsolePage` governance badge, verified `npm run build` inside `client/`.
 - **Commit:** `[COMMIT_HASH]`

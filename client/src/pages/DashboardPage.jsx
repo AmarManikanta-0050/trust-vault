@@ -81,12 +81,8 @@ export function DashboardPage() {
   ];
 
   return (
-    <div className="space-y-7">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <h1 className="text-2xl font-bold tracking-tight text-white">
-          Welcome back, {user?.fullName}
-        </h1>
-
+    <div className="space-y-6">
+      <div className="flex justify-end">
         <Link to="/documents" className="tv-btn-primary">
           <Upload className="h-3.5 w-3.5" />
           Upload Document

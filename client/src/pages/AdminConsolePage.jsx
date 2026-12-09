@@ -146,15 +146,10 @@ export function AdminConsolePage() {
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-wrap items-center gap-3">
-          <h1 className="flex items-center gap-2.5 text-2xl font-bold tracking-tight text-white">
-            <ShieldAlert className="h-6 w-6 text-sky-400" />
-            Admin Security Console
-          </h1>
-          <span className="rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-0.5 text-[11px] font-medium text-slate-400">
-            Metadata &amp; Governance Only
-          </span>
-        </div>
+        <span className="inline-flex w-fit items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-xs font-medium text-slate-300">
+          <ShieldAlert className="h-3.5 w-3.5 text-sky-400" />
+          Metadata &amp; Governance Only
+        </span>
 
         <button
           type="button"

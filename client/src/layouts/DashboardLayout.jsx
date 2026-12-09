@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { NavLink, Outlet, useNavigate } from "react-router-dom";
+import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import {
   FileText,
   History,
@@ -13,10 +13,28 @@ import {
 import { TrustVaultLogo } from "../components/TrustVaultLogo";
 import { useAuth } from "../context/AuthContext";
 
+const STATIC_PAGE_TITLES = {
+  "/documents": "My Documents",
+  "/shared": "Shared With Me",
+  "/audit": "Audit Trail",
+  "/admin": "Admin Security Console",
+};
+
+function getPageTitle(pathname, user) {
+  const normalizedPath = pathname.replace(/\/+$/, "") || "/";
+  if (normalizedPath === "/dashboard" || normalizedPath === "/") {
+    const displayName = user?.fullName || user?.username;
+    return displayName ? `Welcome back, ${displayName}` : "Dashboard";
+  }
+  return STATIC_PAGE_TITLES[normalizedPath] || "TrustVault";
+}
+
 export function DashboardLayout() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const pageTitle = getPageTitle(location.pathname, user);
 
   const navItems = [
     { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
@@ -171,18 +189,21 @@ export function DashboardLayout() {
 
       {/* Main Content */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-white/[0.06] bg-[#060A11]/70 px-4 backdrop-blur-xl sm:px-6">
-          <div className="flex items-center gap-3">
+        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b border-white/[0.06] bg-[#060A11]/70 px-4 backdrop-blur-xl sm:px-6">
+          <div className="flex min-w-0 items-center gap-3">
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
-              className="rounded-xl border border-white/10 bg-white/[0.04] p-2 text-slate-300 transition hover:bg-white/[0.08] hover:text-white lg:hidden"
+              className="shrink-0 rounded-xl border border-white/10 bg-white/[0.04] p-2 text-slate-300 transition hover:bg-white/[0.08] hover:text-white lg:hidden"
               aria-label="Open navigation"
             >
               <Menu className="h-4 w-4" />
             </button>
+            <h1 className="truncate text-lg font-bold tracking-tight text-white sm:text-xl">
+              {pageTitle}
+            </h1>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex shrink-0 items-center gap-3">
             <span className="hidden items-center gap-2 rounded-full border border-white/10 bg-[#0B121D]/90 px-3.5 py-1.5 text-xs font-medium text-slate-200 shadow-sm sm:inline-flex">
               <span className="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.85)]" />
               {user?.email}
