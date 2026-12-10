@@ -26,6 +26,7 @@ export function resolveApiBaseUrl() {
 export const api = axios.create({
   baseURL: resolveApiBaseUrl(),
   withCredentials: true,
+  timeout: 30000,
 });
 
 api.interceptors.response.use(
@@ -54,6 +55,12 @@ export function getApiErrorMessage(err, fallback = "Something went wrong") {
   }
   if (err?.response?.status === 413) {
     return "File size exceeds the upload limit.";
+  }
+  if (
+    err?.code === "ECONNABORTED" ||
+    err?.message?.toLowerCase().includes("timeout")
+  ) {
+    return "The server took too long to respond. Please try again.";
   }
   if (err?.message && !err.message.toLowerCase().includes("network")) {
     return err.message;
@@ -84,8 +91,9 @@ export const authApi = {
   register: (payload) => api.post("/auth/register", payload).then((r) => r.data),
   login: (payload) => api.post("/auth/login", payload).then((r) => r.data),
   logout: () => api.post("/auth/logout").then((r) => r.data),
-  session: () => api.get("/auth/session").then((r) => r.data),
-  me: () => api.get("/auth/me").then((r) => r.data),
+  session: () =>
+    api.get("/auth/session", { timeout: 20000 }).then((r) => r.data),
+  me: () => api.get("/auth/me", { timeout: 20000 }).then((r) => r.data),
 };
 
 export const userApi = {
@@ -96,15 +104,15 @@ export const documentApi = {
   upload: (file) => {
     const formData = new FormData();
     formData.append("file", file);
-    return api.post("/documents", formData).then((r) => r.data);
+    return api.post("/documents", formData, { timeout: 60000 }).then((r) => r.data);
   },
   listOwned: () => api.get("/documents/owned").then((r) => r.data),
   listShared: () => api.get("/documents/shared").then((r) => r.data),
   getById: (id) => api.get(`/documents/${id}`).then((r) => r.data),
   previewBlob: (id) =>
-    api.get(`/documents/${id}/preview`, { responseType: "blob" }),
+    api.get(`/documents/${id}/preview`, { responseType: "blob", timeout: 60000 }),
   downloadBlob: (id) =>
-    api.get(`/documents/${id}/download`, { responseType: "blob" }),
+    api.get(`/documents/${id}/download`, { responseType: "blob", timeout: 60000 }),
   softDelete: (id) => api.delete(`/documents/${id}`).then((r) => r.data),
 };
 

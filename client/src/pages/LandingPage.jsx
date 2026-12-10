@@ -91,22 +91,7 @@ const HONEST_BOUNDARIES = [
 ];
 
 export function LandingPage() {
-  const { user, loading } = useAuth();
-
-  if (loading) {
-    return (
-      <div className="tv-grid-bg relative flex min-h-screen items-center justify-center overflow-hidden px-4">
-        <VaultDialBackdrop subtle />
-        <div
-          role="status"
-          aria-live="polite"
-          className="tv-card tv-vault-card relative z-10 px-6 py-4 text-sm font-medium text-slate-200"
-        >
-          Loading TrustVault…
-        </div>
-      </div>
-    );
-  }
+  const { user } = useAuth();
 
   if (user) {
     return <Navigate to="/dashboard" replace />;
