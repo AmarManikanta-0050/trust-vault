@@ -11,22 +11,41 @@ export function ShareModal({ documentItem, onClose, onUpdated }) {
   const [selectedUser, setSelectedUser] = useState(null);
   const [permission, setPermission] = useState("view");
   const [submitting, setSubmitting] = useState(false);
+  const [pendingShares, setPendingShares] = useState({});
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
-  const loadShares = useCallback(async () => {
-    if (!documentItem) return;
-    setLoadingShares(true);
-    setError("");
-    try {
-      const res = await shareApi.list(documentItem.id);
-      setShares(res?.data?.shares || []);
-    } catch (err) {
-      setError(getApiErrorMessage(err, "Failed to load shares."));
-    } finally {
-      setLoadingShares(false);
-    }
-  }, [documentItem]);
+  const setShareBusy = (shareId, action) => {
+    setPendingShares((prev) => {
+      if (action) {
+        return { ...prev, [shareId]: action };
+      }
+      const next = { ...prev };
+      delete next[shareId];
+      return next;
+    });
+  };
+
+  const loadShares = useCallback(
+    async ({ silent = false } = {}) => {
+      if (!documentItem) return;
+      if (!silent) {
+        setLoadingShares(true);
+      }
+      setError("");
+      try {
+        const res = await shareApi.list(documentItem.id);
+        setShares(res?.data?.shares || []);
+      } catch (err) {
+        setError(getApiErrorMessage(err, "Failed to load shares."));
+      } finally {
+        if (!silent) {
+          setLoadingShares(false);
+        }
+      }
+    },
+    [documentItem]
+  );
 
   useEffect(() => {
     loadShares();
@@ -96,7 +115,7 @@ export function ShareModal({ documentItem, onClose, onUpdated }) {
       setSelectedUser(null);
       setQuery("");
       setSearchResults([]);
-      await loadShares();
+      await loadShares({ silent: true });
       onUpdated?.();
     } catch (err) {
       setError(getApiErrorMessage(err, "Unable to create share."));
@@ -106,28 +125,34 @@ export function ShareModal({ documentItem, onClose, onUpdated }) {
   };
 
   const handleChangePermission = async (shareId, nextPermission) => {
+    setShareBusy(shareId, "permission");
     setError("");
     setNotice("");
     try {
       await shareApi.updatePermission(documentItem.id, shareId, nextPermission);
       setNotice(`Updated permission to ${nextPermission}.`);
-      await loadShares();
+      await loadShares({ silent: true });
       onUpdated?.();
     } catch (err) {
       setError(getApiErrorMessage(err, "Unable to update permission."));
+    } finally {
+      setShareBusy(shareId, null);
     }
   };
 
   const handleRevoke = async (shareId) => {
+    setShareBusy(shareId, "revoke");
     setError("");
     setNotice("");
     try {
       await shareApi.revoke(documentItem.id, shareId);
       setNotice("Access revoked immediately.");
-      await loadShares();
+      await loadShares({ silent: true });
       onUpdated?.();
     } catch (err) {
       setError(getApiErrorMessage(err, "Unable to revoke share."));
+    } finally {
+      setShareBusy(shareId, null);
     }
   };
 
@@ -281,45 +306,50 @@ export function ShareModal({ documentItem, onClose, onUpdated }) {
               </p>
             ) : (
               <div className="divide-y divide-white/[0.06] rounded-xl border border-white/[0.08] bg-white/[0.02]">
-                {shares.map((share) => (
-                  <div
-                    key={share.id}
-                    className="flex flex-col gap-3 p-3.5 sm:flex-row sm:items-center sm:justify-between"
-                  >
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-xs font-semibold text-white">
-                        {share.recipient?.fullName || "Recipient"}
-                      </p>
-                      <p className="break-all text-[11px] text-slate-300">
-                        @{share.recipient?.username || share.recipientId} ·{" "}
-                        {share.recipient?.email || ""}
-                      </p>
-                    </div>
+                {shares.map((share) => {
+                  const busyAction = pendingShares[share.id];
+                  return (
+                    <div
+                      key={share.id}
+                      className="flex flex-col gap-3 p-3.5 sm:flex-row sm:items-center sm:justify-between"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-xs font-semibold text-white">
+                          {share.recipient?.fullName || "Recipient"}
+                        </p>
+                        <p className="break-all text-[11px] text-slate-300">
+                          @{share.recipient?.username || share.recipientId} ·{" "}
+                          {share.recipient?.email || ""}
+                        </p>
+                      </div>
 
-                    <div className="flex flex-wrap items-center gap-2 shrink-0">
-                      <select
-                        value={share.permission}
-                        onChange={(e) =>
-                          handleChangePermission(share.id, e.target.value)
-                        }
-                        className="tv-select min-h-[40px] py-1.5"
-                        aria-label={`Change permission for ${share.recipient?.email || "recipient"}`}
-                      >
-                        <option value="view">View Only</option>
-                        <option value="download">Can Download</option>
-                      </select>
+                      <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        <select
+                          disabled={Boolean(busyAction)}
+                          value={share.permission}
+                          onChange={(e) =>
+                            handleChangePermission(share.id, e.target.value)
+                          }
+                          className="tv-select min-h-[40px] py-1.5 disabled:cursor-not-allowed disabled:opacity-50"
+                          aria-label={`Change permission for ${share.recipient?.email || "recipient"}`}
+                        >
+                          <option value="view">View Only</option>
+                          <option value="download">Can Download</option>
+                        </select>
 
-                      <button
-                        type="button"
-                        onClick={() => handleRevoke(share.id)}
-                        className="inline-flex min-h-[40px] items-center gap-1 rounded-lg border border-rose-500/35 bg-rose-500/10 px-3 py-1.5 text-xs font-semibold text-rose-200 transition hover:bg-rose-500/20"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                        Revoke
-                      </button>
+                        <button
+                          type="button"
+                          disabled={Boolean(busyAction)}
+                          onClick={() => handleRevoke(share.id)}
+                          className="inline-flex min-h-[40px] items-center gap-1 rounded-lg border border-rose-500/35 bg-rose-500/10 px-3 py-1.5 text-xs font-semibold text-rose-200 transition hover:bg-rose-500/20 disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                          {busyAction === "revoke" ? "Revoking…" : "Revoke"}
+                        </button>
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>

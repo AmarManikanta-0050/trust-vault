@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Download, Eye, FileText, Lock } from "lucide-react";
 import { PreviewModal } from "../components/PreviewModal";
 import {
@@ -12,31 +12,78 @@ import {
   getFileAccentClass,
 } from "../utils/formatters";
 
+const REVOKED_MESSAGE = "Access to this document was revoked by the owner.";
+const POLL_INTERVAL_MS = 5000;
+
 export function SharedWithMePage() {
   const [documents, setDocuments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [previewDoc, setPreviewDoc] = useState(null);
+  const [downloadingId, setDownloadingId] = useState("");
+  const previewDocRef = useRef(null);
+  previewDocRef.current = previewDoc;
 
-  const loadShared = useCallback(async () => {
-    setLoading(true);
-    setError("");
-    try {
-      const res = await documentApi.listShared();
-      setDocuments(res?.data?.documents || []);
-    } catch (err) {
-      setError(getApiErrorMessage(err, "Failed to load shared documents."));
-    } finally {
-      setLoading(false);
+  const handleRevokedDocument = useCallback((docId, { closePreview = false } = {}) => {
+    setError(REVOKED_MESSAGE);
+    setDocuments((prev) => prev.filter((item) => item.id !== docId));
+    if (closePreview) {
+      setPreviewDoc((current) =>
+        current && current.id === docId ? null : current
+      );
     }
   }, []);
 
+  const loadSharedDocuments = useCallback(async ({ silent = false } = {}) => {
+    if (!silent) {
+      setLoading(true);
+      setError("");
+    }
+    try {
+      const res = await documentApi.listShared();
+      const nextDocs = res?.data?.documents || [];
+      setDocuments(nextDocs);
+
+      const activePreview = previewDocRef.current;
+      if (activePreview && !nextDocs.some((item) => item.id === activePreview.id)) {
+        handleRevokedDocument(activePreview.id, { closePreview: true });
+      }
+    } catch (err) {
+      if (!silent) {
+        setError(getApiErrorMessage(err, "Failed to load shared documents."));
+      }
+    } finally {
+      if (!silent) {
+        setLoading(false);
+      }
+    }
+  }, [handleRevokedDocument]);
+
   useEffect(() => {
-    loadShared();
-  }, [loadShared]);
+    loadSharedDocuments();
+  }, [loadSharedDocuments]);
+
+  useEffect(() => {
+    const refreshIfVisible = () => {
+      if (document.visibilityState === "visible") {
+        loadSharedDocuments({ silent: true });
+      }
+    };
+
+    const intervalId = window.setInterval(refreshIfVisible, POLL_INTERVAL_MS);
+    window.addEventListener("focus", refreshIfVisible);
+    document.addEventListener("visibilitychange", refreshIfVisible);
+
+    return () => {
+      window.clearInterval(intervalId);
+      window.removeEventListener("focus", refreshIfVisible);
+      document.removeEventListener("visibilitychange", refreshIfVisible);
+    };
+  }, [loadSharedDocuments]);
 
   const handleDownload = async (doc) => {
     setError("");
+    setDownloadingId(doc.id);
     try {
       const response = await documentApi.downloadBlob(doc.id);
       const blobUrl = URL.createObjectURL(response.data);
@@ -48,14 +95,30 @@ export function SharedWithMePage() {
       link.remove();
       URL.revokeObjectURL(blobUrl);
     } catch (err) {
+      const status = err?.response?.status;
+      if (status === 403 || status === 404) {
+        handleRevokedDocument(doc.id, { closePreview: true });
+        return;
+      }
       const msg = await parseBlobError(
         err,
         "Download was denied by the server."
       );
       setError(msg);
-      await loadShared();
+      await loadSharedDocuments({ silent: true });
+    } finally {
+      setDownloadingId((current) => (current === doc.id ? "" : current));
     }
   };
+
+  const handlePreviewAccessDenied = useCallback(
+    (_status, revokedDoc) => {
+      if (revokedDoc?.id) {
+        handleRevokedDocument(revokedDoc.id, { closePreview: true });
+      }
+    },
+    [handleRevokedDocument]
+  );
 
   return (
     <div className="space-y-6">
@@ -151,12 +214,13 @@ export function SharedWithMePage() {
                       {canDownload ? (
                         <button
                           type="button"
+                          disabled={downloadingId === doc.id}
                           onClick={() => handleDownload(doc)}
                           aria-label={`Download ${doc.originalName}`}
-                          className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-3 py-2 text-xs font-semibold text-emerald-200 transition hover:bg-emerald-500/20"
+                          className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-3 py-2 text-xs font-semibold text-emerald-200 transition hover:bg-emerald-500/20 disabled:cursor-not-allowed disabled:opacity-60"
                         >
                           <Download className="h-4 w-4" />
-                          Download
+                          {downloadingId === doc.id ? "Downloading…" : "Download"}
                         </button>
                       ) : (
                         <span
@@ -256,12 +320,13 @@ export function SharedWithMePage() {
                             {canDownload ? (
                               <button
                                 type="button"
+                                disabled={downloadingId === doc.id}
                                 onClick={() => handleDownload(doc)}
                                 aria-label={`Download ${doc.originalName}`}
-                                className="inline-flex min-h-[38px] items-center gap-1 rounded-lg border border-emerald-500/35 bg-emerald-500/10 px-2.5 py-1.5 font-semibold text-emerald-200 transition hover:bg-emerald-500/20"
+                                className="inline-flex min-h-[38px] items-center gap-1 rounded-lg border border-emerald-500/35 bg-emerald-500/10 px-2.5 py-1.5 font-semibold text-emerald-200 transition hover:bg-emerald-500/20 disabled:cursor-not-allowed disabled:opacity-60"
                               >
                                 <Download className="h-3.5 w-3.5" />
-                                Download
+                                {downloadingId === doc.id ? "Downloading…" : "Download"}
                               </button>
                             ) : (
                               <span
@@ -288,6 +353,7 @@ export function SharedWithMePage() {
         <PreviewModal
           documentItem={previewDoc}
           onClose={() => setPreviewDoc(null)}
+          onAccessDenied={handlePreviewAccessDenied}
         />
       )}
     </div>

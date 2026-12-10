@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { AlertTriangle, Eye, Lock, X } from "lucide-react";
 import { documentApi, parseBlobError } from "../services/api";
 
-export function PreviewModal({ documentItem, onClose }) {
+export function PreviewModal({ documentItem, onClose, onAccessDenied }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [restrictedInfo, setRestrictedInfo] = useState(null);
@@ -59,6 +59,11 @@ export function PreviewModal({ documentItem, onClose }) {
         setBlobUrl(createdUrl);
       } catch (err) {
         if (!active) return;
+        const status = err?.response?.status;
+        if ((status === 403 || status === 404) && onAccessDenied) {
+          onAccessDenied(status, documentItem);
+          return;
+        }
         const msg = await parseBlobError(err, "Unable to preview document.");
         setError(msg);
       } finally {
@@ -76,7 +81,7 @@ export function PreviewModal({ documentItem, onClose }) {
         URL.revokeObjectURL(createdUrl);
       }
     };
-  }, [documentItem]);
+  }, [documentItem, onAccessDenied]);
 
   useEffect(() => {
     if (!documentItem) return undefined;
