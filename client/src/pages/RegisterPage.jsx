@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Eye, EyeOff } from "lucide-react";
 import { TrustVaultLogo } from "../components/TrustVaultLogo";
 import { VaultDialBackdrop } from "../components/VaultDialBackdrop";
 import { useAuth } from "../context/AuthContext";
@@ -17,6 +17,8 @@ export function RegisterPage() {
     password: "",
     confirmPassword: "",
   });
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
@@ -141,16 +143,31 @@ export function RegisterPage() {
             >
               Password
             </label>
-            <input
-              id="register-password"
-              type="password"
-              autoComplete="new-password"
-              required
-              value={form.password}
-              onChange={handleChange("password")}
-              placeholder="At least 8 chars with letters & numbers"
-              className="tv-input mt-1.5"
-            />
+            <div className="relative mt-1.5">
+              <input
+                id="register-password"
+                type={showPassword ? "text" : "password"}
+                autoComplete="new-password"
+                required
+                value={form.password}
+                onChange={handleChange("password")}
+                placeholder="At least 8 chars with letters & numbers"
+                className="tv-input pr-11"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((prev) => !prev)}
+                aria-label="Toggle password visibility"
+                aria-pressed={showPassword}
+                className="absolute right-1.5 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-slate-300 transition hover:bg-white/[0.06] hover:text-white"
+              >
+                {showPassword ? (
+                  <EyeOff className="h-4 w-4" aria-hidden="true" />
+                ) : (
+                  <Eye className="h-4 w-4" aria-hidden="true" />
+                )}
+              </button>
+            </div>
           </div>
 
           <div>
@@ -160,15 +177,30 @@ export function RegisterPage() {
             >
               Confirm Password
             </label>
-            <input
-              id="register-confirm-password"
-              type="password"
-              autoComplete="new-password"
-              required
-              value={form.confirmPassword}
-              onChange={handleChange("confirmPassword")}
-              className="tv-input mt-1.5"
-            />
+            <div className="relative mt-1.5">
+              <input
+                id="register-confirm-password"
+                type={showConfirmPassword ? "text" : "password"}
+                autoComplete="new-password"
+                required
+                value={form.confirmPassword}
+                onChange={handleChange("confirmPassword")}
+                className="tv-input pr-11"
+              />
+              <button
+                type="button"
+                onClick={() => setShowConfirmPassword((prev) => !prev)}
+                aria-label="Toggle confirm password visibility"
+                aria-pressed={showConfirmPassword}
+                className="absolute right-1.5 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-slate-300 transition hover:bg-white/[0.06] hover:text-white"
+              >
+                {showConfirmPassword ? (
+                  <EyeOff className="h-4 w-4" aria-hidden="true" />
+                ) : (
+                  <Eye className="h-4 w-4" aria-hidden="true" />
+                )}
+              </button>
+            </div>
           </div>
 
           <button

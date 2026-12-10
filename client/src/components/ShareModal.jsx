@@ -1,8 +1,14 @@
 import { useCallback, useEffect, useState } from "react";
 import { Search, Shield, Trash2, UserPlus, X } from "lucide-react";
+import { useToast } from "../context/ToastContext";
 import { getApiErrorMessage, shareApi, userApi } from "../services/api";
 
+function formatPermissionLabel(value) {
+  return value === "download" ? "Can Download" : "View Only";
+}
+
 export function ShareModal({ documentItem, onClose, onUpdated }) {
+  const { showToast } = useToast();
   const [shares, setShares] = useState([]);
   const [loadingShares, setLoadingShares] = useState(true);
   const [query, setQuery] = useState("");
@@ -111,7 +117,10 @@ export function ShareModal({ documentItem, onClose, onUpdated }) {
         recipientId: selectedUser._id,
         permission,
       });
-      setNotice(`Granted ${permission} access to ${selectedUser.username}.`);
+      const permLabel = formatPermissionLabel(permission);
+      const msg = `Granted ${permLabel} access to ${selectedUser.username}.`;
+      setNotice(msg);
+      showToast({ message: msg, variant: "emerald" });
       setSelectedUser(null);
       setQuery("");
       setSearchResults([]);
@@ -130,7 +139,10 @@ export function ShareModal({ documentItem, onClose, onUpdated }) {
     setNotice("");
     try {
       await shareApi.updatePermission(documentItem.id, shareId, nextPermission);
-      setNotice(`Updated permission to ${nextPermission}.`);
+      const permLabel = formatPermissionLabel(nextPermission);
+      const msg = `Updated permission to ${permLabel}.`;
+      setNotice(msg);
+      showToast({ message: msg, variant: "emerald" });
       await loadShares({ silent: true });
       onUpdated?.();
     } catch (err) {
@@ -146,7 +158,9 @@ export function ShareModal({ documentItem, onClose, onUpdated }) {
     setNotice("");
     try {
       await shareApi.revoke(documentItem.id, shareId);
-      setNotice("Access revoked immediately.");
+      const msg = "Access revoked immediately.";
+      setNotice(msg);
+      showToast({ message: msg, variant: "rose" });
       await loadShares({ silent: true });
       onUpdated?.();
     } catch (err) {

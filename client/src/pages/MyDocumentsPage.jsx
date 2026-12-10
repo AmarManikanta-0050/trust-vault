@@ -1,14 +1,17 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Download,
   Eye,
   FileText,
+  Search,
   Share2,
   Trash2,
   UploadCloud,
+  X,
 } from "lucide-react";
 import { PreviewModal } from "../components/PreviewModal";
 import { ShareModal } from "../components/ShareModal";
+import { useToast } from "../context/ToastContext";
 import {
   documentApi,
   getApiErrorMessage,
@@ -24,7 +27,10 @@ import {
 } from "../utils/formatters";
 
 export function MyDocumentsPage() {
+  const { showToast } = useToast();
+  const fileInputRef = useRef(null);
   const [documents, setDocuments] = useState([]);
+  const [searchQuery, setSearchQuery] = useState("");
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
   const [dragActive, setDragActive] = useState(false);
@@ -32,6 +38,13 @@ export function MyDocumentsPage() {
   const [notice, setNotice] = useState("");
   const [previewDoc, setPreviewDoc] = useState(null);
   const [shareDoc, setShareDoc] = useState(null);
+
+  const trimmedSearch = searchQuery.trim().toLowerCase();
+  const filteredDocuments = trimmedSearch
+    ? documents.filter((doc) =>
+        String(doc.originalName || "").toLowerCase().includes(trimmedSearch)
+      )
+    : documents;
 
   const loadDocuments = useCallback(async () => {
     setLoading(true);
@@ -63,7 +76,9 @@ export function MyDocumentsPage() {
     try {
       const res = await documentApi.upload(file);
       const uploaded = res?.data?.document;
-      setNotice(`Uploaded "${uploaded?.originalName}" privately to TrustVault.`);
+      const msg = `Uploaded "${uploaded?.originalName}" privately to TrustVault.`;
+      setNotice(msg);
+      showToast({ message: msg, variant: "emerald" });
       await loadDocuments();
     } catch (err) {
       setError(getApiErrorMessage(err, "Document upload failed."));
@@ -111,7 +126,9 @@ export function MyDocumentsPage() {
     setNotice("");
     try {
       await documentApi.softDelete(doc.id);
-      setNotice(`"${doc.originalName}" has been soft-deleted.`);
+      const msg = `"${doc.originalName}" has been soft-deleted.`;
+      setNotice(msg);
+      showToast({ message: msg, variant: "rose" });
       await loadDocuments();
     } catch (err) {
       setError(getApiErrorMessage(err, "Failed to delete document."));
@@ -168,6 +185,7 @@ export function MyDocumentsPage() {
           className="tv-btn-primary mt-5 cursor-pointer py-2 focus-within:ring-2 focus-within:ring-emerald-300 focus-within:ring-offset-2 focus-within:ring-offset-[#05080D]"
         >
           <input
+            ref={fileInputRef}
             id="document-upload-input"
             type="file"
             aria-label="Choose a document file to upload"
@@ -186,26 +204,84 @@ export function MyDocumentsPage() {
 
       {/* Owned Documents Container */}
       <div className="tv-card overflow-hidden">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.07] px-5 py-4">
-          <h2 className="text-sm font-semibold text-white">
-            Active Owned Documents ({documents.length})
-          </h2>
-          <p className="text-[11px] text-slate-300">
-            Private by default until shared. Deletion revokes all future access immediately.
-          </p>
+        <div className="flex flex-col gap-3 border-b border-white/[0.07] px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h2 className="text-sm font-semibold text-white">
+              Active Owned Documents (
+              {trimmedSearch
+                ? `${filteredDocuments.length} of ${documents.length}`
+                : documents.length}
+              )
+            </h2>
+            <p className="mt-0.5 text-[11px] text-slate-300">
+              Private by default until shared. Deletion revokes all future access immediately.
+            </p>
+          </div>
+
+          <div className="relative w-full sm:w-64">
+            <label htmlFor="owned-documents-search" className="sr-only">
+              Filter owned documents by filename
+            </label>
+            <Search
+              aria-hidden="true"
+              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+            />
+            <input
+              id="owned-documents-search"
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Filter by filename…"
+              className="tv-input min-h-[40px] py-1.5 pl-9 pr-9 text-xs"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery("")}
+                aria-label="Clear filename search"
+                className="absolute right-1.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-lg text-slate-300 transition hover:bg-white/[0.08] hover:text-white"
+              >
+                <X className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            )}
+          </div>
         </div>
 
         {loading ? (
           <div className="p-6 text-xs text-slate-300">Loading documents…</div>
         ) : documents.length === 0 ? (
-          <div className="p-8 text-center text-xs text-slate-300">
-            No documents uploaded yet. Upload your first confidential file above.
+          <div className="flex flex-col items-center justify-center gap-3 p-8 text-center">
+            <p className="text-xs text-slate-300">
+              No documents uploaded yet. Upload your first confidential file to get started.
+            </p>
+            <button
+              type="button"
+              disabled={uploading}
+              onClick={() => fileInputRef.current?.click()}
+              className="tv-btn-primary"
+            >
+              <UploadCloud className="h-4 w-4" aria-hidden="true" />
+              {uploading ? "Uploading…" : "Upload First Document"}
+            </button>
+          </div>
+        ) : filteredDocuments.length === 0 ? (
+          <div className="flex flex-col items-center justify-center gap-3 p-8 text-center">
+            <p className="break-words text-xs text-slate-300">
+              No documents matching &ldquo;{searchQuery.trim()}&rdquo;.
+            </p>
+            <button
+              type="button"
+              onClick={() => setSearchQuery("")}
+              className="tv-btn-secondary"
+            >
+              Clear Search
+            </button>
           </div>
         ) : (
           <>
             {/* Mobile & Small Tablet Cards */}
             <div className="divide-y divide-white/[0.06] md:hidden">
-              {documents.map((doc) => (
+              {filteredDocuments.map((doc) => (
                 <article key={doc.id} className="space-y-3 p-4">
                   <div className="flex items-start gap-3">
                     <div
@@ -288,7 +364,7 @@ export function MyDocumentsPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-white/[0.05]">
-                  {documents.map((doc) => (
+                  {filteredDocuments.map((doc) => (
                     <tr
                       key={doc.id}
                       className="transition hover:bg-white/[0.03]"
