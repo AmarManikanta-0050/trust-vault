@@ -37,13 +37,7 @@ export function VaultDialBackdrop({ subtle = false }) {
       }`}
     >
       {/* Ambient emerald core halo behind the centered vault card */}
-      <div
-        className="absolute h-[560px] w-[560px] rounded-full blur-3xl sm:h-[680px] sm:w-[680px]"
-        style={{
-          background:
-            "radial-gradient(circle, rgba(16, 185, 129, 0.16) 0%, rgba(20, 184, 166, 0.08) 42%, transparent 72%)",
-        }}
-      />
+      <div className="tv-dial-core absolute h-[560px] w-[560px] rounded-full blur-3xl sm:h-[680px] sm:w-[680px]" />
 
       <svg
         viewBox="-440 -440 880 880"

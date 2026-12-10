@@ -102,7 +102,7 @@ export function MyDocumentsPage() {
   const handleDelete = async (doc) => {
     if (
       !window.confirm(
-        `Soft-delete "${doc.originalName}"? All recipients will lose access immediately.`
+        `Soft-delete "${doc.originalName}"? All recipients will lose future access immediately (files already downloaded earlier cannot be erased remotely).`
       )
     ) {
       return;
@@ -121,12 +121,19 @@ export function MyDocumentsPage() {
   return (
     <div className="space-y-6">
       {error && (
-        <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-xs font-medium text-rose-200">
+        <div
+          role="alert"
+          className="break-words rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-xs font-medium text-rose-200"
+        >
           {error}
         </div>
       )}
       {notice && (
-        <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-xs font-medium text-emerald-200">
+        <div
+          role="status"
+          aria-live="polite"
+          className="break-words rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-xs font-medium text-emerald-200"
+        >
           {notice}
         </div>
       )}
@@ -153,13 +160,18 @@ export function MyDocumentsPage() {
             ? "Validating signature & uploading to private vault…"
             : "Drag and drop a file here, or choose from your computer"}
         </p>
-        <p className="mt-1.5 text-xs text-slate-400">
+        <p className="mt-1.5 text-xs text-slate-300">
           Allowed: {ALLOWED_EXTENSIONS.join(", ").toUpperCase()} · Max size: 10 MB
         </p>
-        <label className="tv-btn-primary mt-5 cursor-pointer py-2">
+        <label
+          htmlFor="document-upload-input"
+          className="tv-btn-primary mt-5 cursor-pointer py-2 focus-within:ring-2 focus-within:ring-emerald-300 focus-within:ring-offset-2 focus-within:ring-offset-[#05080D]"
+        >
           <input
+            id="document-upload-input"
             type="file"
-            className="hidden"
+            aria-label="Choose a document file to upload"
+            className="sr-only"
             disabled={uploading}
             accept={ALLOWED_EXTENSIONS.map((ext) => `.${ext}`).join(",")}
             onChange={(e) => {
@@ -172,108 +184,193 @@ export function MyDocumentsPage() {
         </label>
       </div>
 
-      {/* Owned Documents Table */}
+      {/* Owned Documents Container */}
       <div className="tv-card overflow-hidden">
-        <div className="border-b border-white/[0.07] px-5 py-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.07] px-5 py-4">
           <h2 className="text-sm font-semibold text-white">
             Active Owned Documents ({documents.length})
           </h2>
+          <p className="text-[11px] text-slate-300">
+            Private by default until shared. Deletion revokes all future access immediately.
+          </p>
         </div>
 
         {loading ? (
-          <div className="p-6 text-xs text-slate-400">Loading documents…</div>
+          <div className="p-6 text-xs text-slate-300">Loading documents…</div>
         ) : documents.length === 0 ? (
-          <div className="p-8 text-center text-xs text-slate-400">
+          <div className="p-8 text-center text-xs text-slate-300">
             No documents uploaded yet. Upload your first confidential file above.
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-white/[0.06] text-left text-xs">
-              <thead className="bg-white/[0.02] text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                <tr>
-                  <th className="px-5 py-3.5">Document</th>
-                  <th className="px-4 py-3.5">Type &amp; Size</th>
-                  <th className="px-4 py-3.5">SHA-256</th>
-                  <th className="px-4 py-3.5">Uploaded</th>
-                  <th className="px-5 py-3.5 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-white/[0.05]">
-                {documents.map((doc) => (
-                  <tr
-                    key={doc.id}
-                    className="transition hover:bg-white/[0.03]"
-                  >
-                    <td className="px-5 py-3.5">
-                      <div className="flex items-center gap-2.5">
-                        <div
-                          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border ${getFileAccentClass(
-                            doc.extension
-                          )}`}
-                        >
-                          <FileText className="h-4 w-4" />
-                        </div>
-                        <span className="font-semibold text-slate-100">
-                          {doc.originalName}
-                        </span>
-                      </div>
-                    </td>
-                    <td className="px-4 py-3.5 text-slate-400">
-                      <span className="mr-2 rounded-md border border-white/10 bg-white/[0.04] px-1.5 py-0.5 text-[11px] font-medium uppercase text-slate-300">
-                        {doc.extension}
-                      </span>
-                      {formatBytes(doc.fileSize)}
-                    </td>
-                    <td
-                      className="px-4 py-3.5 font-mono text-[11px] text-slate-400"
-                      title={doc.checksum}
+          <>
+            {/* Mobile & Small Tablet Cards */}
+            <div className="divide-y divide-white/[0.06] md:hidden">
+              {documents.map((doc) => (
+                <article key={doc.id} className="space-y-3 p-4">
+                  <div className="flex items-start gap-3">
+                    <div
+                      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border ${getFileAccentClass(
+                        doc.extension
+                      )}`}
                     >
-                      {truncateHash(doc.checksum, 12)}
-                    </td>
-                    <td className="px-4 py-3.5 text-slate-400">
-                      {formatDateTime(doc.uploadedAt)}
-                    </td>
-                    <td className="px-5 py-3.5">
-                      <div className="flex items-center justify-end gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => setPreviewDoc(doc)}
-                          className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-1.5 font-medium text-slate-200 transition hover:bg-white/[0.08] hover:text-white"
-                        >
-                          <Eye className="h-3.5 w-3.5" />
-                          Preview
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDownload(doc)}
-                          className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-1.5 font-medium text-slate-200 transition hover:bg-white/[0.08] hover:text-white"
-                        >
-                          <Download className="h-3.5 w-3.5" />
-                          Download
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setShareDoc(doc)}
-                          className="inline-flex items-center gap-1 rounded-lg border border-sky-500/30 bg-sky-500/10 px-2.5 py-1.5 font-semibold text-sky-300 transition hover:bg-sky-500/20"
-                        >
-                          <Share2 className="h-3.5 w-3.5" />
-                          Share
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDelete(doc)}
-                          className="inline-flex items-center gap-1 rounded-lg border border-rose-500/30 bg-rose-500/10 px-2.5 py-1.5 font-semibold text-rose-300 transition hover:bg-rose-500/20"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                          Delete
-                        </button>
-                      </div>
-                    </td>
+                      <FileText className="h-4 w-4" />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="break-words [overflow-wrap:anywhere] text-sm font-semibold text-white">
+                        {doc.originalName}
+                      </p>
+                      <p className="mt-0.5 text-xs text-slate-300">
+                        {doc.extension.toUpperCase()} · {formatBytes(doc.fileSize)} ·{" "}
+                        {formatDateTime(doc.uploadedAt)}
+                      </p>
+                    </div>
+                  </div>
+
+                  <p
+                    className="break-all rounded-lg border border-white/[0.06] bg-white/[0.02] px-2.5 py-1.5 font-mono text-[11px] text-slate-300"
+                    title={doc.checksum}
+                  >
+                    SHA-256: {truncateHash(doc.checksum, 18)}
+                  </p>
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setPreviewDoc(doc)}
+                      aria-label={`Preview ${doc.originalName}`}
+                      className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.04] px-3 py-2 text-xs font-medium text-slate-100 transition hover:bg-white/[0.09] hover:text-white"
+                    >
+                      <Eye className="h-4 w-4" />
+                      Preview
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDownload(doc)}
+                      aria-label={`Download ${doc.originalName}`}
+                      className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.04] px-3 py-2 text-xs font-medium text-slate-100 transition hover:bg-white/[0.09] hover:text-white"
+                    >
+                      <Download className="h-4 w-4" />
+                      Download
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setShareDoc(doc)}
+                      aria-label={`Share ${doc.originalName}`}
+                      className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-sky-500/35 bg-sky-500/10 px-3 py-2 text-xs font-semibold text-sky-200 transition hover:bg-sky-500/20"
+                    >
+                      <Share2 className="h-4 w-4" />
+                      Share
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDelete(doc)}
+                      aria-label={`Delete ${doc.originalName}`}
+                      className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-rose-500/35 bg-rose-500/10 px-3 py-2 text-xs font-semibold text-rose-200 transition hover:bg-rose-500/20"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                      Delete
+                    </button>
+                  </div>
+                </article>
+              ))}
+            </div>
+
+            {/* Desktop Table */}
+            <div className="hidden overflow-x-auto md:block">
+              <table className="min-w-full divide-y divide-white/[0.06] text-left text-xs">
+                <thead className="bg-white/[0.02] text-[11px] font-semibold uppercase tracking-wider text-slate-300">
+                  <tr>
+                    <th className="px-5 py-3.5">Document</th>
+                    <th className="px-4 py-3.5">Type &amp; Size</th>
+                    <th className="px-4 py-3.5">SHA-256</th>
+                    <th className="px-4 py-3.5">Uploaded</th>
+                    <th className="px-5 py-3.5 text-right">Actions</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody className="divide-y divide-white/[0.05]">
+                  {documents.map((doc) => (
+                    <tr
+                      key={doc.id}
+                      className="transition hover:bg-white/[0.03]"
+                    >
+                      <td className="max-w-[260px] px-5 py-3.5 lg:max-w-[340px]">
+                        <div className="flex items-center gap-2.5">
+                          <div
+                            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border ${getFileAccentClass(
+                              doc.extension
+                            )}`}
+                          >
+                            <FileText className="h-4 w-4" />
+                          </div>
+                          <span
+                            title={doc.originalName}
+                            className="min-w-0 flex-1 break-words [overflow-wrap:anywhere] font-semibold text-slate-100"
+                          >
+                            {doc.originalName}
+                          </span>
+                        </div>
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3.5 text-slate-300">
+                        <span className="mr-2 rounded-md border border-white/15 bg-white/[0.04] px-1.5 py-0.5 text-[11px] font-medium uppercase text-slate-200">
+                          {doc.extension}
+                        </span>
+                        {formatBytes(doc.fileSize)}
+                      </td>
+                      <td
+                        className="whitespace-nowrap px-4 py-3.5 font-mono text-[11px] text-slate-300"
+                        title={doc.checksum}
+                      >
+                        {truncateHash(doc.checksum, 12)}
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3.5 text-slate-300">
+                        {formatDateTime(doc.uploadedAt)}
+                      </td>
+                      <td className="whitespace-nowrap px-5 py-3.5">
+                        <div className="flex items-center justify-end gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => setPreviewDoc(doc)}
+                            aria-label={`Preview ${doc.originalName}`}
+                            className="inline-flex min-h-[38px] items-center gap-1 rounded-lg border border-white/15 bg-white/[0.04] px-2.5 py-1.5 font-medium text-slate-100 transition hover:bg-white/[0.08] hover:text-white"
+                          >
+                            <Eye className="h-3.5 w-3.5" />
+                            Preview
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDownload(doc)}
+                            aria-label={`Download ${doc.originalName}`}
+                            className="inline-flex min-h-[38px] items-center gap-1 rounded-lg border border-white/15 bg-white/[0.04] px-2.5 py-1.5 font-medium text-slate-100 transition hover:bg-white/[0.08] hover:text-white"
+                          >
+                            <Download className="h-3.5 w-3.5" />
+                            Download
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setShareDoc(doc)}
+                            aria-label={`Share ${doc.originalName}`}
+                            className="inline-flex min-h-[38px] items-center gap-1 rounded-lg border border-sky-500/35 bg-sky-500/10 px-2.5 py-1.5 font-semibold text-sky-200 transition hover:bg-sky-500/20"
+                          >
+                            <Share2 className="h-3.5 w-3.5" />
+                            Share
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDelete(doc)}
+                            aria-label={`Delete ${doc.originalName}`}
+                            className="inline-flex min-h-[38px] items-center gap-1 rounded-lg border border-rose-500/35 bg-rose-500/10 px-2.5 py-1.5 font-semibold text-rose-200 transition hover:bg-rose-500/20"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                            Delete
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </div>
 

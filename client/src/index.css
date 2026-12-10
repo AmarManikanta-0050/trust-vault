@@ -7,12 +7,41 @@
     color-scheme: dark;
   }
 
+  html {
+    scroll-behavior: smooth;
+  }
+
   body {
-    @apply bg-[#05080D] font-sans text-slate-100 antialiased;
+    @apply bg-[#05080D] font-sans text-slate-100 antialiased overflow-x-clip;
   }
 
   h1 {
     @apply font-display;
+  }
+
+  a:focus-visible,
+  button:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible,
+  [tabindex]:focus-visible {
+    outline: 2px solid #34d399;
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
   }
 }
 
@@ -104,15 +133,28 @@
     backdrop-filter: blur(22px);
   }
 
+  .tv-dial-core {
+    background: radial-gradient(
+      circle,
+      rgba(16, 185, 129, 0.16) 0%,
+      rgba(20, 184, 166, 0.08) 42%,
+      transparent 72%
+    );
+  }
+
   .tv-input {
-    @apply w-full rounded-xl border border-white/10 bg-[#060A11]/90 px-3.5 py-2.5 text-sm text-slate-100 placeholder:text-slate-500 transition focus:border-emerald-400/70 focus:outline-none focus:ring-2 focus:ring-emerald-400/20;
+    @apply min-h-[44px] w-full rounded-xl border border-white/15 bg-[#060A11]/90 px-3.5 py-2.5 text-sm text-slate-100 placeholder:text-slate-400 transition focus:border-emerald-400/80 focus:outline-none focus:ring-2 focus:ring-emerald-400/25;
   }
 
   .tv-select {
-    @apply rounded-xl border border-white/10 bg-[#060A11]/90 px-3 py-2 text-xs font-medium text-slate-100 transition focus:border-emerald-400/70 focus:outline-none focus:ring-2 focus:ring-emerald-400/20;
+    @apply min-h-[44px] rounded-xl border border-white/15 bg-[#060A11]/90 px-3 py-2 text-xs font-medium text-slate-100 transition focus:border-emerald-400/80 focus:outline-none focus:ring-2 focus:ring-emerald-400/25;
   }
 
   .tv-btn-primary {
-    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-b from-[#25F0B4] via-[#13DAA0] to-[#0CC48D] px-4 py-2.5 text-xs font-semibold text-[#041812] shadow-[0_6px_26px_-4px_rgba(20,235,170,0.48),inset_0_1px_0_rgba(255,255,255,0.42)] transition hover:from-[#3EF5BE] hover:to-[#18DA9F] hover:shadow-[0_8px_30px_-4px_rgba(20,235,170,0.6),inset_0_1px_0_rgba(255,255,255,0.5)] disabled:cursor-not-allowed disabled:opacity-60;
+    @apply inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-gradient-to-b from-[#25F0B4] via-[#13DAA0] to-[#0CC48D] px-4 py-2.5 text-xs font-semibold text-[#041812] shadow-[0_6px_26px_-4px_rgba(20,235,170,0.48),inset_0_1px_0_rgba(255,255,255,0.42)] transition hover:from-[#3EF5BE] hover:to-[#18DA9F] hover:shadow-[0_8px_30px_-4px_rgba(20,235,170,0.6),inset_0_1px_0_rgba(255,255,255,0.5)] disabled:cursor-not-allowed disabled:opacity-60;
+  }
+
+  .tv-btn-secondary {
+    @apply inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-white/15 bg-[#121A24]/85 px-4 py-2.5 text-xs font-semibold text-slate-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] backdrop-blur-md transition hover:border-white/25 hover:bg-[#192331]/90 hover:text-white disabled:cursor-not-allowed disabled:opacity-50;
   }
 }

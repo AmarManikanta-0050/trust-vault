@@ -78,29 +78,53 @@ export function PreviewModal({ documentItem, onClose }) {
     };
   }, [documentItem]);
 
+  useEffect(() => {
+    if (!documentItem) return undefined;
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") {
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [documentItem, onClose]);
+
   if (!documentItem) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-md">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="preview-modal-title"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-md"
+    >
       <div className="tv-card flex max-h-[90vh] w-full max-w-4xl flex-col">
-        <div className="flex items-center justify-between border-b border-white/[0.08] px-5 py-4">
-          <div className="flex min-w-0 items-center gap-2.5">
+        <div className="flex items-center justify-between gap-3 border-b border-white/[0.08] px-5 py-3.5">
+          <div className="flex min-w-0 flex-1 items-center gap-2.5">
             <Eye className="h-4 w-4 shrink-0 text-emerald-400" />
-            <h3 className="truncate text-sm font-semibold text-white">
+            <h3
+              id="preview-modal-title"
+              title={documentItem.originalName}
+              className="truncate text-sm font-semibold text-white"
+            >
               {documentItem.originalName}
             </h3>
-            <span className="rounded-md border border-white/10 bg-white/[0.05] px-2 py-0.5 text-[11px] font-medium uppercase text-slate-300">
+            <span className="shrink-0 rounded-md border border-white/15 bg-white/[0.05] px-2 py-0.5 text-[11px] font-medium uppercase text-slate-200">
               {documentItem.extension}
             </span>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-slate-400 transition hover:bg-white/[0.06] hover:text-white"
+            className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-xl text-slate-300 transition hover:bg-white/[0.06] hover:text-white"
             aria-label="Close preview"
           >
             <X className="h-4 w-4" />
           </button>
+        </div>
+
+        <div className="border-b border-white/[0.06] bg-white/[0.02] px-5 py-2 text-[11px] text-slate-300">
+          Server-enforced preview stream with no public URLs. Viewing a file on screen does not prevent screenshots or local copying.
         </div>
 
         <div className="flex-1 overflow-auto bg-[#070B12] p-4 sm:p-5">

@@ -7,7 +7,11 @@ export function ProtectedRoute({ requireAdmin = false }) {
   if (loading) {
     return (
       <div className="tv-grid-bg flex min-h-screen items-center justify-center px-4">
-        <div className="tv-card px-6 py-4 text-sm font-medium text-slate-300">
+        <div
+          role="status"
+          aria-live="polite"
+          className="tv-card px-6 py-4 text-sm font-medium text-slate-200"
+        >
           Verifying session…
         </div>
       </div>

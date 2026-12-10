@@ -214,71 +214,123 @@ export function AdminConsolePage() {
         </div>
 
         {loading ? (
-          <div className="p-5 text-xs text-slate-400">Loading users…</div>
+          <div className="p-5 text-xs text-slate-300">Loading users…</div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-white/[0.06] text-left text-xs">
-              <thead className="bg-white/[0.02] text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                <tr>
-                  <th className="px-5 py-3.5">User</th>
-                  <th className="px-4 py-3.5">Role</th>
-                  <th className="px-4 py-3.5">Status</th>
-                  <th className="px-5 py-3.5 text-right">Action</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-white/[0.05]">
-                {users.map((u) => {
-                  const isSelf = u.id === currentUser?.id;
-                  const isActive = u.accountStatus === "active";
-                  return (
-                    <tr
-                      key={u.id}
-                      className="transition hover:bg-white/[0.03]"
-                    >
-                      <td className="px-5 py-3.5">
-                        <p className="font-semibold text-slate-100">
+          <>
+            {/* Mobile & Small Tablet Cards */}
+            <div className="divide-y divide-white/[0.06] md:hidden">
+              {users.map((u) => {
+                const isSelf = u.id === currentUser?.id;
+                const isActive = u.accountStatus === "active";
+                return (
+                  <article key={u.id} className="space-y-2.5 p-4 text-xs">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate font-semibold text-white">
                           {u.fullName}
                         </p>
-                        <p className="text-[11px] text-slate-400">
+                        <p className="break-all text-[11px] text-slate-300">
                           @{u.username} · {u.email}
                         </p>
-                      </td>
-                      <td className="px-4 py-3.5">
-                        <span className="rounded-md border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[11px] font-medium text-slate-300">
-                          {u.accountRole}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3.5">
-                        <span
-                          className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ring-1 ring-inset ${
-                            isActive
-                              ? "bg-emerald-500/10 text-emerald-300 ring-emerald-500/25"
-                              : "bg-rose-500/10 text-rose-300 ring-rose-500/25"
-                          }`}
-                        >
-                          {u.accountStatus}
-                        </span>
-                      </td>
-                      <td className="px-5 py-3.5 text-right">
-                        <button
-                          type="button"
-                          disabled={isSelf && isActive}
-                          onClick={() => handleToggleUserStatus(u)}
-                          className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-40 ${
-                            isActive
-                              ? "border-rose-500/30 bg-rose-500/10 text-rose-300 hover:bg-rose-500/20"
-                              : "border-emerald-500/30 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20"
-                          }`}
-                        >
-                          {isActive ? "Disable" : "Activate"}
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                      </div>
+                      <span
+                        className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ring-1 ring-inset ${
+                          isActive
+                            ? "bg-emerald-500/10 text-emerald-300 ring-emerald-500/25"
+                            : "bg-rose-500/10 text-rose-300 ring-rose-500/25"
+                        }`}
+                      >
+                        {u.accountStatus}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="rounded-md border border-white/15 bg-white/[0.04] px-2 py-0.5 text-[11px] font-medium text-slate-200">
+                        Role: {u.accountRole}
+                      </span>
+                      <button
+                        type="button"
+                        disabled={isSelf && isActive}
+                        onClick={() => handleToggleUserStatus(u)}
+                        className={`min-h-[40px] rounded-lg border px-3.5 py-1.5 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-40 ${
+                          isActive
+                            ? "border-rose-500/35 bg-rose-500/10 text-rose-200 hover:bg-rose-500/20"
+                            : "border-emerald-500/35 bg-emerald-500/10 text-emerald-200 hover:bg-emerald-500/20"
+                        }`}
+                      >
+                        {isActive ? "Disable" : "Activate"}
+                      </button>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+
+            {/* Desktop Table */}
+            <div className="hidden overflow-x-auto md:block">
+              <table className="min-w-full divide-y divide-white/[0.06] text-left text-xs">
+                <thead className="bg-white/[0.02] text-[11px] font-semibold uppercase tracking-wider text-slate-300">
+                  <tr>
+                    <th className="px-5 py-3.5">User</th>
+                    <th className="px-4 py-3.5">Role</th>
+                    <th className="px-4 py-3.5">Status</th>
+                    <th className="px-5 py-3.5 text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-white/[0.05]">
+                  {users.map((u) => {
+                    const isSelf = u.id === currentUser?.id;
+                    const isActive = u.accountStatus === "active";
+                    return (
+                      <tr
+                        key={u.id}
+                        className="transition hover:bg-white/[0.03]"
+                      >
+                        <td className="max-w-[280px] px-5 py-3.5">
+                          <p className="truncate font-semibold text-slate-100">
+                            {u.fullName}
+                          </p>
+                          <p className="break-all text-[11px] text-slate-300">
+                            @{u.username} · {u.email}
+                          </p>
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3.5">
+                          <span className="rounded-md border border-white/15 bg-white/[0.04] px-2 py-0.5 text-[11px] font-medium text-slate-200">
+                            {u.accountRole}
+                          </span>
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3.5">
+                          <span
+                            className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ring-1 ring-inset ${
+                              isActive
+                                ? "bg-emerald-500/10 text-emerald-300 ring-emerald-500/25"
+                                : "bg-rose-500/10 text-rose-300 ring-rose-500/25"
+                            }`}
+                          >
+                            {u.accountStatus}
+                          </span>
+                        </td>
+                        <td className="whitespace-nowrap px-5 py-3.5 text-right">
+                          <button
+                            type="button"
+                            disabled={isSelf && isActive}
+                            onClick={() => handleToggleUserStatus(u)}
+                            className={`min-h-[38px] rounded-lg border px-3 py-1.5 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-40 ${
+                              isActive
+                                ? "border-rose-500/35 bg-rose-500/10 text-rose-200 hover:bg-rose-500/20"
+                                : "border-emerald-500/35 bg-emerald-500/10 text-emerald-200 hover:bg-emerald-500/20"
+                            }`}
+                          >
+                            {isActive ? "Disable" : "Activate"}
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </section>
 
@@ -293,10 +345,14 @@ export function AdminConsolePage() {
           className="mt-4 grid gap-3.5 sm:grid-cols-2"
         >
           <div>
-            <label className="block text-xs font-semibold text-slate-300">
+            <label
+              htmlFor="admin-op-select"
+              className="block text-xs font-semibold text-slate-200"
+            >
               Operation
             </label>
             <select
+              id="admin-op-select"
               value={exceptionalForm.operation}
               onChange={(e) =>
                 setExceptionalForm((prev) => ({
@@ -313,10 +369,14 @@ export function AdminConsolePage() {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-300">
+            <label
+              htmlFor="admin-doc-id"
+              className="block text-xs font-semibold text-slate-200"
+            >
               Document ID
             </label>
             <input
+              id="admin-doc-id"
               type="text"
               required
               value={exceptionalForm.documentId}
@@ -334,10 +394,14 @@ export function AdminConsolePage() {
           {exceptionalForm.operation === "share" && (
             <>
               <div>
-                <label className="block text-xs font-semibold text-slate-300">
+                <label
+                  htmlFor="admin-recipient-input"
+                  className="block text-xs font-semibold text-slate-200"
+                >
                   Recipient Email or Username
                 </label>
                 <input
+                  id="admin-recipient-input"
                   type="text"
                   required
                   value={exceptionalForm.recipientIdentifier}
@@ -352,10 +416,14 @@ export function AdminConsolePage() {
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-300">
+                <label
+                  htmlFor="admin-permission-select"
+                  className="block text-xs font-semibold text-slate-200"
+                >
                   Permission
                 </label>
                 <select
+                  id="admin-permission-select"
                   value={exceptionalForm.permission}
                   onChange={(e) =>
                     setExceptionalForm((prev) => ({
@@ -374,10 +442,14 @@ export function AdminConsolePage() {
 
           {exceptionalForm.operation === "revoke" && (
             <div className="sm:col-span-2">
-              <label className="block text-xs font-semibold text-slate-300">
+              <label
+                htmlFor="admin-share-id"
+                className="block text-xs font-semibold text-slate-200"
+              >
                 Share ID
               </label>
               <input
+                id="admin-share-id"
                 type="text"
                 required
                 value={exceptionalForm.shareId}
@@ -394,10 +466,14 @@ export function AdminConsolePage() {
           )}
 
           <div className="sm:col-span-2">
-            <label className="block text-xs font-semibold text-slate-300">
+            <label
+              htmlFor="admin-reason-input"
+              className="block text-xs font-semibold text-slate-200"
+            >
               Mandatory Administrative Reason
             </label>
             <input
+              id="admin-reason-input"
               type="text"
               required
               value={exceptionalForm.reason}
@@ -416,7 +492,7 @@ export function AdminConsolePage() {
             <button
               type="submit"
               disabled={submittingAction}
-              className="rounded-xl bg-white px-4 py-2 text-xs font-semibold text-slate-950 transition hover:bg-slate-200 disabled:opacity-60"
+              className="min-h-[44px] rounded-xl bg-white px-4 py-2 text-xs font-semibold text-slate-950 transition hover:bg-slate-200 disabled:opacity-60"
             >
               {submittingAction
                 ? "Executing…"
@@ -432,22 +508,24 @@ export function AdminConsolePage() {
           <h2 className="text-sm font-semibold text-white">
             Global Security Audit Log ({events.length})
           </h2>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <input
               type="text"
+              aria-label="Filter global audit events by action"
               value={auditFilters.action}
               onChange={(e) =>
                 setAuditFilters((prev) => ({ ...prev, action: e.target.value }))
               }
               placeholder="Filter action…"
-              className="tv-input w-40 py-1.5 text-xs"
+              className="tv-input min-h-[40px] w-full py-1.5 text-xs sm:w-44"
             />
             <select
+              aria-label="Filter global audit events by outcome"
               value={auditFilters.outcome}
               onChange={(e) =>
                 setAuditFilters((prev) => ({ ...prev, outcome: e.target.value }))
               }
-              className="tv-select py-1.5 text-xs"
+              className="tv-select min-h-[40px] py-1.5 text-xs"
             >
               <option value="">All outcomes</option>
               <option value="success">success</option>
@@ -457,47 +535,30 @@ export function AdminConsolePage() {
           </div>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="min-w-full divide-y divide-white/[0.06] text-left text-xs">
-            <thead className="bg-white/[0.02] text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-              <tr>
-                <th className="px-4 py-3.5">Seq</th>
-                <th className="px-4 py-3.5">Timestamp</th>
-                <th className="px-4 py-3.5">Action / Reason</th>
-                <th className="px-4 py-3.5">Actor</th>
-                <th className="px-4 py-3.5">Outcome</th>
-                <th className="px-4 py-3.5">Hash</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-white/[0.05]">
+        {events.length === 0 ? (
+          <div className="p-8 text-center text-xs text-slate-300">
+            No matching audit events found.
+          </div>
+        ) : (
+          <>
+            {/* Mobile & Small Tablet Cards */}
+            <div className="divide-y divide-white/[0.06] md:hidden">
               {events.map((evt) => (
-                <tr
-                  key={evt.eventId}
-                  className="transition hover:bg-white/[0.03]"
-                >
-                  <td className="px-4 py-3.5 font-mono font-semibold text-white">
-                    #{evt.sequence}
-                  </td>
-                  <td className="px-4 py-3.5 text-slate-400">
-                    {formatDateTime(evt.timestamp)}
-                  </td>
-                  <td className="px-4 py-3.5">
-                    <p className="font-semibold text-slate-100">{evt.action}</p>
-                    {evt.reason && (
-                      <p className="mt-0.5 text-[11px] text-slate-400">
-                        {evt.reason}
+                <article key={evt.eventId} className="space-y-2 p-4 text-xs">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0 flex-1">
+                      <p className="break-words [overflow-wrap:anywhere] font-semibold text-white">
+                        <span className="font-mono text-emerald-300">
+                          #{evt.sequence}
+                        </span>{" "}
+                        · {evt.action}
                       </p>
-                    )}
-                  </td>
-                  <td className="px-4 py-3.5 text-slate-400">
-                    {evt.actorType} ·{" "}
-                    <span className="font-mono text-[11px] text-slate-300">
-                      {evt.actorId ? truncateHash(String(evt.actorId), 10) : "anon"}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3.5">
+                      <p className="mt-0.5 text-[11px] text-slate-300">
+                        {formatDateTime(evt.timestamp)}
+                      </p>
+                    </div>
                     <span
-                      className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ring-1 ring-inset ${
+                      className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ring-1 ring-inset ${
                         evt.outcome === "success"
                           ? "bg-emerald-500/10 text-emerald-300 ring-emerald-500/25"
                           : evt.outcome === "denied"
@@ -507,15 +568,93 @@ export function AdminConsolePage() {
                     >
                       {evt.outcome}
                     </span>
-                  </td>
-                  <td className="px-4 py-3.5 font-mono text-[11px] text-slate-400">
-                    {truncateHash(evt.currentHash, 16)}
-                  </td>
-                </tr>
+                  </div>
+
+                  {evt.reason && (
+                    <p className="break-words text-[11px] text-slate-300">
+                      {evt.reason}
+                    </p>
+                  )}
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/[0.06] bg-white/[0.02] px-2.5 py-1.5 text-[11px] text-slate-300">
+                    <span>
+                      {evt.actorType} ·{" "}
+                      <span className="font-mono">
+                        {evt.actorId ? truncateHash(String(evt.actorId), 10) : "anon"}
+                      </span>
+                    </span>
+                    <span className="break-all font-mono">
+                      {truncateHash(evt.currentHash, 14)}
+                    </span>
+                  </div>
+                </article>
               ))}
-            </tbody>
-          </table>
-        </div>
+            </div>
+
+            {/* Desktop Table */}
+            <div className="hidden overflow-x-auto md:block">
+              <table className="min-w-full divide-y divide-white/[0.06] text-left text-xs">
+                <thead className="bg-white/[0.02] text-[11px] font-semibold uppercase tracking-wider text-slate-300">
+                  <tr>
+                    <th className="px-4 py-3.5">Seq</th>
+                    <th className="px-4 py-3.5">Timestamp</th>
+                    <th className="px-4 py-3.5">Action / Reason</th>
+                    <th className="px-4 py-3.5">Actor</th>
+                    <th className="px-4 py-3.5">Outcome</th>
+                    <th className="px-4 py-3.5">Hash</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-white/[0.05]">
+                  {events.map((evt) => (
+                    <tr
+                      key={evt.eventId}
+                      className="transition hover:bg-white/[0.03]"
+                    >
+                      <td className="whitespace-nowrap px-4 py-3.5 font-mono font-semibold text-white">
+                        #{evt.sequence}
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3.5 text-slate-300">
+                        {formatDateTime(evt.timestamp)}
+                      </td>
+                      <td className="max-w-[260px] px-4 py-3.5">
+                        <p className="break-words [overflow-wrap:anywhere] font-semibold text-slate-100">
+                          {evt.action}
+                        </p>
+                        {evt.reason && (
+                          <p className="mt-0.5 break-words text-[11px] text-slate-300">
+                            {evt.reason}
+                          </p>
+                        )}
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3.5 text-slate-300">
+                        {evt.actorType} ·{" "}
+                        <span className="font-mono text-[11px] text-slate-200">
+                          {evt.actorId ? truncateHash(String(evt.actorId), 10) : "anon"}
+                        </span>
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3.5">
+                        <span
+                          className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ring-1 ring-inset ${
+                            evt.outcome === "success"
+                              ? "bg-emerald-500/10 text-emerald-300 ring-emerald-500/25"
+                              : evt.outcome === "denied"
+                                ? "bg-amber-500/10 text-amber-300 ring-amber-500/25"
+                                : "bg-rose-500/10 text-rose-300 ring-rose-500/25"
+                          }`}
+                        >
+                          {evt.outcome}
+                        </span>
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3.5 font-mono text-[11px] text-slate-300">
+                        {truncateHash(evt.currentHash, 16)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
+        )}
       </section>
     </div>
   );

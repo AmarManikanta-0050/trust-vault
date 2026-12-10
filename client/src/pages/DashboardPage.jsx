@@ -82,7 +82,11 @@ export function DashboardPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex justify-end">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-300">
+          Workspace Summary
+        </h2>
+
         <Link to="/documents" className="tv-btn-primary">
           <Upload className="h-3.5 w-3.5" />
           Upload Document
@@ -102,14 +106,14 @@ export function DashboardPage() {
             <Link
               key={item.label}
               to={item.to}
-              className="tv-card group p-5 transition duration-200 hover:-translate-y-0.5 hover:border-emerald-400/30"
+              className="tv-card group min-w-0 p-5 transition duration-200 hover:-translate-y-0.5 hover:border-emerald-400/30"
             >
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-slate-400">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-medium text-slate-300">
                   {item.label}
                 </span>
                 <div
-                  className={`flex h-9 w-9 items-center justify-center rounded-xl border ${item.accent}`}
+                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border ${item.accent}`}
                 >
                   <Icon className="h-4 w-4" />
                 </div>
@@ -118,7 +122,7 @@ export function DashboardPage() {
                 <p className="text-3xl font-bold tracking-tight text-white">
                   {loading ? "…" : item.value}
                 </p>
-                <ArrowUpRight className="h-4 w-4 text-slate-500 transition group-hover:text-emerald-300" />
+                <ArrowUpRight className="h-4 w-4 text-slate-400 transition group-hover:text-emerald-300" />
               </div>
             </Link>
           );
@@ -126,20 +130,20 @@ export function DashboardPage() {
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <section className="tv-card p-5 sm:p-6">
-          <div className="flex items-center justify-between border-b border-white/[0.07] pb-3.5">
+        <section className="tv-card min-w-0 p-5 sm:p-6">
+          <div className="flex items-center justify-between gap-2 border-b border-white/[0.07] pb-3.5">
             <h2 className="text-sm font-semibold text-white">Recent Uploads</h2>
             <Link
               to="/documents"
-              className="text-xs font-semibold text-emerald-300 transition hover:text-emerald-200"
+              className="inline-flex min-h-[36px] items-center rounded-lg px-1.5 text-xs font-semibold text-emerald-300 transition hover:text-emerald-200"
             >
               View all
             </Link>
           </div>
           {loading ? (
-            <p className="mt-4 text-xs text-slate-400">Loading…</p>
+            <p className="mt-4 text-xs text-slate-300">Loading…</p>
           ) : ownedDocs.length === 0 ? (
-            <p className="mt-4 text-xs text-slate-400">
+            <p className="mt-4 text-xs text-slate-300">
               No uploaded documents yet.
             </p>
           ) : (
@@ -149,7 +153,7 @@ export function DashboardPage() {
                   key={doc.id}
                   className="flex items-center justify-between gap-3 py-3 text-xs"
                 >
-                  <div className="flex min-w-0 items-center gap-3">
+                  <div className="flex min-w-0 flex-1 items-center gap-3">
                     <div
                       className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border ${getFileAccentClass(
                         doc.extension
@@ -157,17 +161,20 @@ export function DashboardPage() {
                     >
                       <FileText className="h-4 w-4" />
                     </div>
-                    <div className="min-w-0">
-                      <p className="truncate font-semibold text-slate-100">
+                    <div className="min-w-0 flex-1">
+                      <p
+                        title={doc.originalName}
+                        className="truncate font-semibold text-slate-100"
+                      >
                         {doc.originalName}
                       </p>
-                      <p className="mt-0.5 text-[11px] text-slate-400">
+                      <p className="mt-0.5 text-[11px] text-slate-300">
                         {formatBytes(doc.fileSize)} ·{" "}
                         {formatDateTime(doc.uploadedAt)}
                       </p>
                     </div>
                   </div>
-                  <span className="shrink-0 rounded-md border border-white/10 bg-white/[0.05] px-2.5 py-1 text-[11px] font-semibold uppercase text-slate-300">
+                  <span className="shrink-0 rounded-md border border-white/10 bg-white/[0.05] px-2.5 py-1 text-[11px] font-semibold uppercase text-slate-200">
                     {doc.extension}
                   </span>
                 </li>
@@ -176,22 +183,22 @@ export function DashboardPage() {
           )}
         </section>
 
-        <section className="tv-card p-5 sm:p-6">
-          <div className="flex items-center justify-between border-b border-white/[0.07] pb-3.5">
+        <section className="tv-card min-w-0 p-5 sm:p-6">
+          <div className="flex items-center justify-between gap-2 border-b border-white/[0.07] pb-3.5">
             <h2 className="text-sm font-semibold text-white">
               Recent Document Activity
             </h2>
             <Link
               to="/audit"
-              className="text-xs font-semibold text-emerald-300 transition hover:text-emerald-200"
+              className="inline-flex min-h-[36px] items-center rounded-lg px-1.5 text-xs font-semibold text-emerald-300 transition hover:text-emerald-200"
             >
               Full audit log
             </Link>
           </div>
           {loading ? (
-            <p className="mt-4 text-xs text-slate-400">Loading…</p>
+            <p className="mt-4 text-xs text-slate-300">Loading…</p>
           ) : recentEvents.length === 0 ? (
-            <p className="mt-4 text-xs text-slate-400">
+            <p className="mt-4 text-xs text-slate-300">
               No document audit events recorded yet.
             </p>
           ) : (
@@ -199,16 +206,19 @@ export function DashboardPage() {
               {recentEvents.map((evt) => (
                 <li
                   key={evt.eventId}
-                  className="flex items-center justify-between py-3 text-xs"
+                  className="flex items-center justify-between gap-3 py-3 text-xs"
                 >
-                  <div className="min-w-0 pr-3">
-                    <p className="truncate font-semibold text-slate-100">
-                      <span className="font-mono text-slate-400">
+                  <div className="min-w-0 flex-1">
+                    <p
+                      title={`#${evt.sequence} · ${evt.action}`}
+                      className="truncate font-semibold text-slate-100"
+                    >
+                      <span className="font-mono text-slate-300">
                         #{evt.sequence}
                       </span>{" "}
                       · {evt.action}
                     </p>
-                    <p className="mt-0.5 text-[11px] text-slate-400">
+                    <p className="mt-0.5 text-[11px] text-slate-300">
                       {formatDateTime(evt.timestamp)}
                     </p>
                   </div>

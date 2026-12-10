@@ -83,6 +83,7 @@ This document defines the threat model, trust boundaries, and core security guar
   - [auth.test.js](server/src/tests/auth.test.js): Verifies `POST /api/auth/logout` sets DB `Session.status = "revoked"` and replaying the exact captured cookie on `GET /api/auth/me` returns `401`; verifies expired DB `Session` returns `401` even with an unexpired JWT.
   - [documents.test.js](server/src/tests/documents.test.js): Verifies revoked `Share` records and soft-deleted documents are excluded from `GET /api/documents/shared`.
   - [models.test.js](server/src/tests/models.test.js): Verifies `Share` revocation fields and partial unique active index definition.
+  - _Honest scope & UI disclosure:_ Revoking a share or soft-deleting a file blocks all future server access immediately, but cannot delete or recall copies previously downloaded earlier by an authorized recipient (disclosed explicitly in [LandingPage.jsx](client/src/pages/LandingPage.jsx), [ShareModal.jsx](client/src/components/ShareModal.jsx), and [MyDocumentsPage.jsx](client/src/pages/MyDocumentsPage.jsx)).
 
 ---
 
@@ -105,6 +106,7 @@ This document defines the threat model, trust boundaries, and core security guar
   - [auth.test.js](server/src/tests/auth.test.js): Verifies `POST /api/auth/register` with injected `accountRole: "admin"` and `accountStatus: "disabled"` persists and returns `accountRole: "user"`, `emailVerified: true`, and `accountStatus: "active"`.
   - [documents.test.js](server/src/tests/documents.test.js): Verifies `GET /api/documents/shared` returns the recipient's active share `permission` (`"view"`).
   - [models.test.js](server/src/tests/models.test.js): Verifies `Share` rejects unrecognized permissions (`"admin"`).
+  - _Honest scope & UI disclosure:_ `view`-only permissions block raw server downloads (`403`) and skip unsupported Office previews, but browser-rendered previews cannot stop screenshots, display photography, or copying visible content on the recipient's device (disclosed explicitly in [LandingPage.jsx](client/src/pages/LandingPage.jsx), [ShareModal.jsx](client/src/components/ShareModal.jsx), [PreviewModal.jsx](client/src/components/PreviewModal.jsx), and [SharedWithMePage.jsx](client/src/pages/SharedWithMePage.jsx)).
 
 ---
 

@@ -55,16 +55,16 @@ export function RegisterPage() {
   };
 
   return (
-    <div className="tv-grid-bg relative flex min-h-screen items-center justify-center overflow-hidden px-4 py-12">
+    <main className="tv-grid-bg relative flex min-h-screen items-center justify-center overflow-x-clip px-4 py-10 sm:py-12">
       <VaultDialBackdrop subtle />
-      <div className="tv-card tv-vault-card relative z-10 w-full max-w-md p-7 sm:p-8">
+      <div className="tv-card tv-vault-card relative z-10 w-full max-w-md min-w-0 p-6 sm:p-8">
         <div className="flex flex-col gap-3">
           <TrustVaultLogo size="md" />
           <div>
             <h1 className="text-lg font-bold tracking-tight text-white">
               Create your account
             </h1>
-            <p className="mt-0.5 text-xs text-slate-400">
+            <p className="mt-0.5 text-xs text-slate-300">
               Launch your private document workspace
             </p>
           </div>
@@ -181,18 +181,21 @@ export function RegisterPage() {
           </button>
         </form>
 
-        <div className="mt-6 flex items-center justify-between border-t border-white/[0.08] pt-5 text-xs text-slate-400">
-          <Link to="/" className="transition hover:text-white">
+        <div className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.08] pt-4 text-xs text-slate-300">
+          <Link
+            to="/"
+            className="inline-flex min-h-[44px] items-center rounded-lg px-1 transition hover:text-white"
+          >
             ← Back to home
           </Link>
           <Link
             to="/login"
-            className="font-semibold text-emerald-300 transition hover:text-emerald-200"
+            className="inline-flex min-h-[44px] items-center rounded-lg px-1 font-semibold text-emerald-300 transition hover:text-emerald-200"
           >
             Already have an account?
           </Link>
         </div>
       </div>
-    </div>
+    </main>
   );
 }
