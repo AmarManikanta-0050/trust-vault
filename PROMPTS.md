@@ -249,4 +249,13 @@ This file records every AI-assisted task completed in the TrustVault repository.
 - **What Was Generated:** Removed the blocking `if (loading)` gate from `client/src/pages/LandingPage.jsx` so the public Landing page renders immediately while `AuthContext` still runs `/api/auth/session` in the background (pre-warming Render and redirecting if signed in); added bounded timeouts (`30000` ms default, `20000` ms on `authApi.session`/`me`, `60000` ms on `documentApi` transfers) plus `ECONNABORTED`/timeout handling in `client/src/services/api.js`; added a 3-second delayed cold-start status message in `client/src/components/ProtectedRoute.jsx`; updated `README.md` and `PROMPTS.md` per `AGENTS.md`.
 - **Flaws Caught:** Previously, `LandingPage.jsx` blocked rendering behind `Loading TrustVault…` until `GET /api/auth/session` settled, and Axios had no `timeout` configured, causing cold-starting or unreachable backends to freeze the homepage indefinitely.
 - **How It Was Fixed:** Rendered `LandingPage` immediately while keeping background `if (user) return <Navigate to="/dashboard" replace />` redirect, enforced explicit Axios timeouts with user-safe timeout errors, added cold-start messaging in `ProtectedRoute`, verified `npm run build` in `client/`, and kept changes local pending user commit approval.
+- **Commit:** `8bdf548`
+
+
+## 2026-12-10 — Restore Minimal Concentric Vault-Dial Landing Page With Non-Blocking Render
+
+- **What Was Asked:** Remove the expanded multi-section Landing page and restore the previous minimal glassmorphic entry Landing page with the concentric vault-dial backdrop (`VaultDialBackdrop`).
+- **What Was Generated:** Restored the centered `.tv-card tv-vault-card` entry card with `<VaultDialBackdrop />`, stacked `<TrustVaultLogo size="lg" stacked />`, Title Case tagline (`Confidential Document Sharing With Server-Enforced Access Control.`), luminous `Sign In` CTA, and `.tv-btn-secondary` `Create Account` button in `client/src/pages/LandingPage.jsx` while keeping immediate non-blocking render (no `if (loading)` screen freeze), accessible touch targets/focus rings, and `overflow-x-clip overflow-y-auto`; preserved all workspace responsive card views, accessibility improvements, Axios timeouts, and workflow honest-scope disclosures (`ShareModal.jsx`, `PreviewModal.jsx`, `SharedWithMePage.jsx`, `MyDocumentsPage.jsx`); updated `README.md`, `THREATS.md`, and `PROMPTS.md` per `AGENTS.md`.
+- **Flaws Caught:** None observed.
+- **How It Was Fixed:** Restored the `6672e23` Landing layout cleanly without reintroducing the `if (loading)` cold-start hang, verified `npm run build` inside `client/` and `npm test` inside `server/`, and kept changes local pending user commit approval.
 - **Commit:** `[COMMIT_HASH]`
